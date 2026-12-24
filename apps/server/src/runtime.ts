@@ -8,6 +8,11 @@ declare const __DSMN_BUNDLED__: boolean | undefined;
 
 export const BUNDLED = typeof __DSMN_BUNDLED__ !== 'undefined' && __DSMN_BUNDLED__;
 
+/** esbuild la define con la versión de apps/server/package.json; en desarrollo no hay versión. */
+declare const __DSMN_VERSION__: string | undefined;
+
+export const VERSION = typeof __DSMN_VERSION__ !== 'undefined' ? __DSMN_VERSION__ : '0.0.0-desarrollo';
+
 /**
  * Dónde está la web compilada. Empaquetado, va al lado del ejecutable (SEA) o de server.cjs (Docker);
  * en desarrollo, en apps/web/dist.

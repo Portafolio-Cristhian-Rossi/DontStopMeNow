@@ -6,6 +6,7 @@ import { queryKeys, useIssues, useRoots } from '../api/queries.ts';
 import { Icon } from '../components/Icon.tsx';
 import { PageHeader } from '../components/PageHeader.tsx';
 import { SystemFolderDialog } from '../components/SystemFolderDialog.tsx';
+import { UpdateSettings } from '../components/UpdateSettings.tsx';
 import { YtDlpSettings } from '../components/YtDlpSettings.tsx';
 
 /** Limpia una ruta pegada desde el Explorador: espacios y comillas en los extremos. */
@@ -163,6 +164,10 @@ export function SettingsPage() {
 
       <section className="panel">
         <YtDlpSettings />
+      </section>
+
+      <section className="panel">
+        <UpdateSettings />
       </section>
 
       <section className="panel">

@@ -185,6 +185,22 @@ h2 {
   gap: 8px;
 }
 
+.update-link {
+  margin-top: 4px;
+  color: var(--accent);
+  font-weight: 600;
+}
+
+.update-available details {
+  margin: 0.5rem 0 1rem;
+}
+
+.update-available details summary {
+  cursor: pointer;
+  color: var(--muted);
+  font-size: 0.93rem;
+}
+
 .dot {
   width: 8px;
   height: 8px;

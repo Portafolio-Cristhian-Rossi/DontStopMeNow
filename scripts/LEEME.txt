@@ -20,7 +20,11 @@ La biblioteca, las listas y los celulares vinculados se guardan en %APPDATA%\Don
 carpeta.
 
 Actualizar
-Cerrá la ventana del programa y reemplazá esta carpeta por la de la versión nueva. Tus datos se conservan.
+El programa busca versiones nuevas solo. Cuando hay una, en la web aparece "Versión ... disponible": en
+Ajustes > Versión tocá "Actualizar ahora". Se baja, se instala en esta carpeta y el programa se reinicia
+solo (se abre una ventana negra nueva). Tus datos se conservan.
+Si esta carpeta no se puede modificar (por ejemplo, dentro de C:\Archivos de programa), actualizá a mano:
+cerrá el programa y reemplazá esta carpeta por la de la versión nueva.
 
 Que arranque con Windows
 Apretá Windows+R, escribí shell:startup y Enter, y poné ahí un acceso directo a DontStopMeNow.exe.
