@@ -180,6 +180,33 @@ export const ScanStatusSchema = z.object({
 });
 export type ScanStatus = z.infer<typeof ScanStatusSchema>;
 
+// --- Actualización del programa (ejecutable de Windows) ---
+
+export const UpdatePhaseSchema = z.enum(['idle', 'checking', 'downloading', 'installing', 'restarting']);
+export type UpdatePhase = z.infer<typeof UpdatePhaseSchema>;
+
+export const UpdateStatusSchema = z.object({
+  /** Solo el ejecutable de Windows se actualiza solo; en desarrollo o en Docker es false. */
+  supported: z.boolean(),
+  current: z.string(),
+  /** Última versión publicada en GitHub, o null si todavía no se consultó. */
+  latest: z
+    .object({ version: z.string(), notes: z.string(), url: z.string(), publishedAt: z.string() })
+    .nullable(),
+  available: z.boolean(),
+  checkedAt: z.number().nullable(),
+  phase: UpdatePhaseSchema,
+  /** Avance de la descarga, de 0 a 1, o null si no se sabe el tamaño. */
+  progress: z.number().nullable(),
+  error: z.string().nullable(),
+  releasesUrl: z.string(),
+});
+export type UpdateStatus = z.infer<typeof UpdateStatusSchema>;
+
+/** Se pide la versión que se vio en pantalla: si mientras tanto salió otra, el servidor no la instala a ciegas. */
+export const ApplyUpdateRequestSchema = z.object({ version: z.string().min(1) });
+export type ApplyUpdateRequest = z.infer<typeof ApplyUpdateRequestSchema>;
+
 // --- Descargas desde YouTube ---
 
 export const YtDlpStatusSchema = z.object({

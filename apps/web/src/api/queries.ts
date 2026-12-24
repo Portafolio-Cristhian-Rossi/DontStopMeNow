@@ -10,7 +10,10 @@ export const queryKeys = {
   downloadJobs: ['download-jobs'],
   ytSources: ['yt-sources'],
   pairingCode: ['pairing-code'],
+  update: ['update'],
 } as const;
+
+const UPDATE_REFRESH_MS = 30 * 60 * 1000;
 
 export const useCatalog = () => useQuery({ queryKey: queryKeys.catalog, queryFn: api.catalog });
 export const useRoots = () => useQuery({ queryKey: queryKeys.roots, queryFn: api.roots });
@@ -20,4 +23,7 @@ export const useDevices = (opts: { refetchInterval?: number } = {}) =>
 export const useYtDlp = () => useQuery({ queryKey: queryKeys.ytdlp, queryFn: api.ytdlpStatus });
 export const useDownloadJobs = () =>
   useQuery({ queryKey: queryKeys.downloadJobs, queryFn: api.downloadJobs });
+/** Estado de la actualización del programa; el servidor consulta GitHub solo, acá se relee cada media hora. */
+export const useUpdate = () =>
+  useQuery({ queryKey: queryKeys.update, queryFn: api.updateStatus, refetchInterval: UPDATE_REFRESH_MS });
 export const useYtSources = () => useQuery({ queryKey: queryKeys.ytSources, queryFn: api.ytSources });

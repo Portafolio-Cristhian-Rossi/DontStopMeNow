@@ -2,6 +2,7 @@ import { spawn } from 'node:child_process';
 import { existsSync, mkdirSync } from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
+import { isSea } from 'node:sea';
 import { pathToFileURL } from 'node:url';
 import { Bonjour } from 'bonjour-service';
 import { loadConfig } from './config.ts';
@@ -22,10 +23,13 @@ import {
   exitWithError,
   isRunningServer,
   startupErrorMessage,
+  VERSION,
   wantsBrowser,
 } from './runtime.ts';
 import { createScanner } from './scan/scanner.ts';
 import { createWatcher } from './scan/watcher.ts';
+import { DEFAULT_API } from './update/github.ts';
+import { createUpdater, extractZipWindows } from './update/updater.ts';
 
 export async function main(): Promise<void> {
   const config = loadConfig(process.env, process.platform, os.homedir());
@@ -56,6 +60,27 @@ export async function main(): Promise<void> {
     log: (err, msg) => app.log.error(err, msg),
   });
 
+  // Solo el ejecutable de Windows se reemplaza solo; en desarrollo y en Docker se ve la versión y nada más.
+  const updateSupported = BUNDLED && isSea() && process.platform === 'win32';
+  const installDir = path.dirname(process.execPath);
+  const exeName = path.basename(process.execPath);
+  const updater = createUpdater({
+    current: VERSION,
+    supported: updateSupported,
+    installDir,
+    exeName,
+    assetName: `DontStopMeNow-windows-${process.arch}.zip`,
+    api: process.env.DSMN_UPDATE_API ?? DEFAULT_API,
+    userAgent: `DontStopMeNow/${VERSION}`,
+    extract: extractZipWindows,
+    restart: async () => {
+      await closeAll();
+      relaunch(path.join(installDir, exeName));
+      process.exit(0);
+    },
+    log: (err, msg) => app.log.error(err, msg),
+  });
+
   const app = buildApp(
     {
       db,
@@ -69,6 +94,7 @@ export async function main(): Promise<void> {
       onRootsChanged: () =>
         void watcher.sync().catch((err) => app.log.error(err, 'No se pudo vigilar las carpetas')),
       downloads: { settings: ytdlpSettings, queue: downloadQueue },
+      update: updater,
     },
     // Empaquetado, la consola solo muestra problemas: el registro de cada pedido no le sirve a quien usa el programa.
     { logger: BUNDLED ? { level: 'warn' } : true },
@@ -88,7 +114,7 @@ export async function main(): Promise<void> {
     return exitWithError(startupErrorMessage(err, config.port));
   }
   console.log(startupMessage(config.port, getLanUrls(config.port)));
-  console.log(`Datos en ${config.dataDir}`);
+  console.log(`Versión ${VERSION} · datos en ${config.dataDir}`);
   // Retoma las descargas que quedaron a medias; app.close() la detiene (hook onClose de las rutas de descargas).
   downloadQueue.start();
 
@@ -102,16 +128,28 @@ export async function main(): Promise<void> {
   const bonjour = new Bonjour();
   const mdns = publishService({ bonjour, serverId, serverName, port: config.port });
 
+  // Ya escuchando, la versión nueva anduvo: se borra lo que dejó la anterior y se busca la próxima.
+  let stopUpdateChecks = () => {};
+  if (updateSupported) {
+    void updater.cleanup().catch((err) => app.log.error(err, 'No se pudo limpiar la actualización anterior'));
+    stopUpdateChecks = updater.startPeriodicCheck();
+  }
+
   let stopping = false;
-  async function shutdown() {
-    if (stopping) return;
+  /** Cierra todo lo abierto; false si ya se estaba cerrando. */
+  async function closeAll(): Promise<boolean> {
+    if (stopping) return false;
     stopping = true;
+    stopUpdateChecks();
     await watcher.close();
     mdns.stop();
     bonjour.destroy();
     await app.close();
     db.close();
-    process.exit(0);
+    return true;
+  }
+  async function shutdown() {
+    if (await closeAll()) process.exit(0);
   }
   process.on('SIGINT', shutdown);
   process.on('SIGTERM', shutdown);
@@ -122,6 +160,22 @@ function openBrowser(port: number): void {
   if (!BUNDLED || process.platform !== 'win32' || !wantsBrowser(process.argv, process.env)) return;
   const open = browserCommand(process.platform, `http://localhost:${port}`);
   if (open) spawn(open.cmd, open.args, { detached: true, stdio: 'ignore', windowsHide: true }).unref();
+}
+
+/**
+ * Abre el ejecutable nuevo después de actualizar. Con `start` tiene su propia ventana, como con doble clic
+ * (un proceso hijo separado de esta consola quedaría sin ventana). No abre otra vez el navegador: la pestaña
+ * que ya estaba se recarga sola cuando el servidor vuelve.
+ */
+function relaunch(exe: string): void {
+  // En un ejecutable SEA, argv[0] y argv[1] son los dos el ejecutable.
+  const args = process.argv.slice(2).filter((a) => a !== '--sin-navegador');
+  spawn('cmd', ['/c', 'start', '', exe, ...args, '--sin-navegador'], {
+    cwd: path.dirname(exe),
+    detached: true,
+    stdio: 'ignore',
+    windowsHide: true,
+  }).unref();
 }
 
 // Con `tsx src/main.ts` arranca acá; en el build empaquetado lo arranca entry.ts.

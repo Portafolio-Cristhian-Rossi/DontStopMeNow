@@ -1,5 +1,6 @@
 import { Link, NavLink, Outlet, useLocation } from 'react-router';
 import { DownloadProgressContext, ScanStatusContext, useServerEvents } from '../api/events.ts';
+import { useUpdate } from '../api/queries.ts';
 import { PlayerBar } from '../player/PlayerBar.tsx';
 import { PlayerProvider } from '../player/PlayerContext.tsx';
 import { AddToPlaylistHost } from './AddToPlaylistHost.tsx';
@@ -17,6 +18,7 @@ const SECTIONS: { to: string; label: string; prefix: string; icon: IconName }[] 
 export function Layout() {
   const { scan: status, downloads } = useServerEvents();
   const { pathname } = useLocation();
+  const update = useUpdate().data;
 
   return (
     <ScanStatusContext.Provider value={status}>
@@ -50,6 +52,11 @@ export function Layout() {
                 <span className="muted">
                   {status.running ? `Escaneando… ${status.processed}/${status.total}` : 'Biblioteca al día'}
                 </span>
+                {update?.supported && update.available && update.latest && (
+                  <Link to="/ajustes" className="update-link">
+                    Versión {update.latest.version} disponible
+                  </Link>
+                )}
               </div>
             </aside>
             <main className="content">

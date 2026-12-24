@@ -25,8 +25,13 @@ de los archivos, y una app Android que sincroniza los álbumes y listas que elij
 - **Que arranque con Windows:** Windows+R → `shell:startup` → poné ahí un acceso directo a
   `DontStopMeNow.exe`. Para que no abra el navegador cada vez, agregá ` --sin-navegador` al final del
   **Destino** del acceso directo.
-- **Actualizar:** cerrá el programa y reemplazá la carpeta por la de la versión nueva. La biblioteca, las
-  listas y los celulares vinculados se guardan en `%APPDATA%\DontStopMeNow`, así que se conservan.
+- **Actualizar:** el programa busca versiones nuevas en Releases al arrancar y cada 6 horas. Cuando hay una,
+  la web muestra "Versión … disponible": en **Ajustes → Versión**, **Actualizar ahora** la baja, verifica su
+  suma SHA-256, reemplaza los archivos de la carpeta y reinicia el programa. Si la carpeta no se puede
+  modificar (por ejemplo, dentro de `C:\Archivos de programa`), actualizá a mano: cerrá el programa y
+  reemplazá la carpeta por la de la versión nueva. La versión 0.1.0 todavía no tiene esta función: de ella se
+  pasa a mano una sola vez. La biblioteca, las listas y los celulares vinculados se guardan en
+  `%APPDATA%\DontStopMeNow`, así que se conservan.
 
 ### Linux (Docker)
 
@@ -101,9 +106,14 @@ npm run smoke -- <ejecutable>  # prueba de humo del ejecutable (o de dist/bundle
 ### Publicar una versión
 
 ```bash
-git tag v0.1.0
-git push origin v0.1.0
+npm run bump 0.2.0             # misma versión en los package.json, app.json y el lockfile
+# commit con esos cambios, y después:
+git tag v0.2.0
+git push origin v0.2.0
 ```
 
-El workflow **Release** compila el ejecutable en Windows y en Linux, los prueba y crea el release con los
-dos zip.
+El workflow **Release** compila el ejecutable en Windows y en Linux, los prueba, arma el APK y crea el
+release con los zip, el APK y `SHA256SUMS.txt`. El ejecutable de Windows toma su versión de
+`apps/server/package.json` y se actualiza solo desde `releases/latest` (los borradores y las pre-releases no
+cuentan). Para probar la actualización contra un servidor falso, `DSMN_UPDATE_API` reemplaza la URL de la API
+del repo (`https://api.github.com/repos/Portafolio-Cristhian-Rossi/DontStopMeNow`).

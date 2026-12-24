@@ -11,6 +11,7 @@ import { EventBus } from '../../src/events.ts';
 import { buildApp, type AppDeps } from '../../src/http/app.ts';
 import { createPairing } from '../../src/pairing/pairing.ts';
 import { createScanner } from '../../src/scan/scanner.ts';
+import type { Updater } from '../../src/update/updater.ts';
 import { makeDb, tmpDir } from './fixtures.ts';
 import { installFakeYtDlp } from './ytdlp.ts';
 
@@ -26,7 +27,7 @@ afterEach(async () => {
  * ffmpeg disponible y sin la pausa de 5 s entre canciones; `fake` es la ruta del yt-dlp falso.
  */
 export async function makeApp(
-  overrides: { webDir?: string | null; downloads?: boolean } = {},
+  overrides: { webDir?: string | null; downloads?: boolean; update?: Updater } = {},
 ): Promise<{ app: FastifyInstance; deps: AppDeps; fake?: string }> {
   const db = makeDb();
   const bus = new EventBus();
@@ -46,6 +47,7 @@ export async function makeApp(
     serverId: ensureServerId(db),
     serverName: 'PC-Test',
     lanUrls: () => ['http://192.168.1.10:4747'],
+    update: overrides.update,
   };
   let fake: string | undefined;
   if (overrides.downloads) {

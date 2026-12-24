@@ -14,6 +14,7 @@ import type {
   Root,
   ScanIssue,
   UpdatePlaylistRequest,
+  UpdateStatus,
   YtDlpStatus,
   YtDlpUpdateResponse,
   YtSource,
@@ -86,6 +87,9 @@ export const api = {
   ytSources: () => request<YtSource[]>('GET', '/api/admin/downloads/sources'),
   checkSource: (id: number) => request<Preview>('POST', `/api/admin/downloads/sources/${id}/check`),
   forgetSource: (id: number) => request<void>('DELETE', `/api/admin/downloads/sources/${id}`),
+  updateStatus: () => request<UpdateStatus>('GET', '/api/admin/update'),
+  checkUpdate: () => request<UpdateStatus>('POST', '/api/admin/update/check'),
+  applyUpdate: (version: string) => request<UpdateStatus>('POST', '/api/admin/update/apply', { version }),
 };
 
 export const coverUrl = (id: string) => `/api/covers/${encodeURIComponent(id)}`;
