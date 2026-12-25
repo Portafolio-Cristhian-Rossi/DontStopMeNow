@@ -1724,6 +1724,11 @@ dialog h2 {
   white-space: normal;
 }
 
+.preview-table .credits-toggle {
+  display: flex;
+  margin-top: 4px;
+}
+
 .preview-title {
   min-width: 0;
   display: flex;
@@ -2208,9 +2213,17 @@ dialog.modal.edit-tracks {
   border-color: var(--warn-text);
 }
 
+.title-cell .title-text {
+  flex: 0 1 auto;
+  min-width: 7rem;
+}
+
+/* Las marcas ceden lugar antes que el título. */
 .title-cell .version-badges {
-  flex: none;
+  flex: 0 1 auto;
   flex-wrap: nowrap;
+  min-width: 0;
+  overflow: hidden;
 }
 
 /* Créditos en la vista previa de descarga */

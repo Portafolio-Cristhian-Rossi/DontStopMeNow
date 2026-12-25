@@ -1,6 +1,12 @@
 import path from 'node:path';
 import type { DatabaseSync } from 'node:sqlite';
-import { normalizeKey, type Credit, type EditTracksRequest, type LibraryEditsFile } from '@dsmn/shared';
+import {
+  normalizeKey,
+  reversedSongTitle,
+  type Credit,
+  type EditTracksRequest,
+  type LibraryEditsFile,
+} from '@dsmn/shared';
 import type { EventBus } from '../events.ts';
 import { HttpError } from '../http/errors.ts';
 import { refreshAlbums } from '../scan/reconcile.ts';
@@ -219,7 +225,7 @@ export function saveDownloadCredits(
   db: DatabaseSync,
   bus: EventBus,
   root: { id: number; path: string },
-  items: { filePath: string; credits: Credit[] | null; versionTags: string[] | null }[],
+  items: { filePath: string; title?: string; credits: Credit[] | null; versionTags: string[] | null }[],
 ): void {
   if (items.length === 0) return;
   const byPath = new Map(
@@ -232,6 +238,10 @@ export function saveDownloadCredits(
   );
   const hasCredits = db.prepare('SELECT 1 FROM track_credits WHERE fingerprint = ? LIMIT 1');
   const hasVersion = db.prepare('SELECT 1 FROM track_version WHERE fingerprint = ?');
+  const hasEdit = db.prepare('SELECT 1 FROM track_edits WHERE fingerprint = ?');
+  const addTitle = db.prepare(
+    'INSERT INTO track_edits (fingerprint, title, album, album_artist, updated_at) VALUES (?, ?, NULL, NULL, ?)',
+  );
   const pending = items
     .map((item) => ({ ...item, fingerprint: byPath.get(pathKey(item.filePath)) }))
     .filter((item): item is typeof item & { fingerprint: string } => item.fingerprint !== undefined);
@@ -244,6 +254,9 @@ export function saveDownloadCredits(
       }
       if (item.versionTags && !hasVersion.get(item.fingerprint))
         saveVersion(db, item.fingerprint, item.versionTags);
+      // "Canción (X Cover) - Intérprete": yt-dlp dejó la canción como artista; el título se corrige acá.
+      const song = item.title ? reversedSongTitle(item.title) : null;
+      if (song && !hasEdit.get(item.fingerprint)) addTitle.run(item.fingerprint, song, Date.now());
     }
   });
 }

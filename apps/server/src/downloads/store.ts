@@ -281,16 +281,22 @@ export function resetInterrupted(db: DatabaseSync): void {
 export function downloadedCredits(
   db: DatabaseSync,
   jobId: number,
-): { filePath: string; credits: Credit[] | null; versionTags: string[] | null }[] {
+): { filePath: string; title: string; credits: Credit[] | null; versionTags: string[] | null }[] {
   const rows = db
     .prepare(
-      `SELECT file_path, credits, version_tags FROM yt_items
+      `SELECT file_path, title, credits, version_tags FROM yt_items
        WHERE job_id = ? AND status = 'done' AND file_path IS NOT NULL
          AND (credits IS NOT NULL OR version_tags IS NOT NULL)`,
     )
-    .all(jobId) as { file_path: string; credits: string | null; version_tags: string | null }[];
+    .all(jobId) as {
+    file_path: string;
+    title: string;
+    credits: string | null;
+    version_tags: string | null;
+  }[];
   return rows.map((r) => ({
     filePath: r.file_path,
+    title: r.title,
     credits: r.credits === null ? null : (JSON.parse(r.credits) as Credit[]),
     versionTags: r.version_tags === null ? null : (JSON.parse(r.version_tags) as string[]),
   }));

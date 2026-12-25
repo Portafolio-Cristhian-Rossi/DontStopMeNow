@@ -168,7 +168,7 @@ export function PreviewTable({ preview, canEnqueue, onEnqueued, heading }: Props
     return (
       <tr className="credits-row">
         <td />
-        <td colSpan={6}>
+        <td colSpan={5}>
           <div className="preview-credits">
             <label className="field">
               Artista principal
@@ -230,12 +230,10 @@ export function PreviewTable({ preview, canEnqueue, onEnqueued, heading }: Props
                 {m}
               </span>
             ))}
-          </td>
-          <td>
             {!e.unavailable && (
               <button
                 type="button"
-                className="small"
+                className="small credits-toggle"
                 aria-label={`Créditos de ${e.title}`}
                 aria-expanded={editing === e.videoId}
                 onClick={() => toggleEditor(e)}
@@ -259,8 +257,7 @@ export function PreviewTable({ preview, canEnqueue, onEnqueued, heading }: Props
             <th>Título</th>
             <th>Canal</th>
             <th>Duración</th>
-            <th aria-label="Marcas" />
-            <th aria-label="Créditos" />
+            <th aria-label="Marcas y créditos" />
           </tr>
         </thead>
         <tbody>{rows(entries)}</tbody>

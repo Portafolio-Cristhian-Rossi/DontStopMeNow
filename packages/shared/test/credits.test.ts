@@ -1,5 +1,12 @@
 import { describe, expect, it } from 'vitest';
-import { KNOWN_VERSION_TAGS, creditNote, detectCredits, versionLabel, type Credit } from '../src/index.ts';
+import {
+  KNOWN_VERSION_TAGS,
+  creditNote,
+  detectCredits,
+  reversedSongTitle,
+  versionLabel,
+  type Credit,
+} from '../src/index.ts';
 
 const main = (name: string): Credit => ({ name, role: 'main' });
 const original = (name: string): Credit => ({ name, role: 'original' });
@@ -7,6 +14,31 @@ const remixer = (name: string): Credit => ({ name, role: 'remixer' });
 const featured = (name: string): Credit => ({ name, role: 'featured' });
 
 describe('detectCredits', () => {
+  it('"Canción (X Cover) - Intérprete": el intérprete es el principal y X el original', () => {
+    const d = detectCredits(
+      'Persiana Americana (Soda Stereo Cover) - Martin Miller & Lari Basilio - Live In Studio',
+      'Martin Miller',
+    );
+    expect(d.credits).toEqual([
+      { name: 'Martin Miller & Lari Basilio', role: 'main' },
+      { name: 'Soda Stereo', role: 'original' },
+    ]);
+    expect(d.versionTags).toEqual(expect.arrayContaining(['cover', 'live']));
+    expect(d.official).toBe(false);
+  });
+
+  it('con el original nombrado queda la marca cover; con el remixer, la de remix', () => {
+    expect(detectCredits('Fulana - De Música Ligera (cover de Soda Stereo)', 'Fulana').versionTags).toContain(
+      'cover',
+    );
+    expect(detectCredits('De Música Ligera (Soda Stereo cover) - Fulana', 'Fulana')).toMatchObject({
+      credits: [
+        { name: 'Fulana', role: 'main' },
+        { name: 'Soda Stereo', role: 'original' },
+      ],
+    });
+    expect(detectCredits('Soda Stereo - Persiana (DJ Kolo Remix)', 'DJ Kolo').versionTags).toContain('remix');
+  });
   it('toma el artista del título y reconoce un canal VEVO como oficial', () => {
     expect(detectCredits('Soda Stereo - Persiana Americana (Official Video)', 'SodaStereoVEVO')).toEqual({
       credits: [main('Soda Stereo')],
@@ -119,5 +151,24 @@ describe('creditNote', () => {
     expect(creditNote([main('Soda Stereo'), remixer('DJ Kolo')])).toBe('remix de DJ Kolo');
     expect(creditNote([main('Daft Punk'), featured('Pharrell Williams')])).toBe('con Pharrell Williams');
     expect(creditNote([main('Queen')])).toBeNull();
+  });
+});
+
+describe('reversedSongTitle', () => {
+  it('"Canción (X Cover) - Intérprete": la canción está a la izquierda, sin el grupo del crédito', () => {
+    expect(
+      reversedSongTitle(
+        'Persiana Americana (Soda Stereo Cover) - Martin Miller & Lari Basilio - Live In Studio',
+      ),
+    ).toBe('Persiana Americana');
+    expect(reversedSongTitle('De Música Ligera (cover de Soda Stereo) [En vivo] - Fulana')).toBe(
+      'De Música Ligera [En vivo]',
+    );
+  });
+
+  it('en el orden de siempre o sin crédito a la izquierda no cambia nada', () => {
+    expect(reversedSongTitle('Fulana - De Música Ligera (Soda Stereo cover)')).toBeNull();
+    expect(reversedSongTitle('Persiana Americana (En Vivo) - Soda Stereo')).toBeNull();
+    expect(reversedSongTitle('Persiana Americana')).toBeNull();
   });
 });

@@ -166,9 +166,12 @@ export function analyzeEntries(
       if ((tagSetsByBase.get(p.base)?.size ?? 0) > 1) versionGroup = p.base;
     }
     const alreadyDownloaded = downloaded.has(entry.videoId);
-    const { credits, official } = detectCredits(entry.title, entry.channel, entry.artists);
+    const detected = detectCredits(entry.title, entry.channel, entry.artists);
+    const { credits, official } = detected;
+    // Las marcas que salen de los créditos ("(Soda Stereo Cover)" del lado de la canción) se suman a las del título.
+    const versionTags = [...p.tags, ...detected.versionTags.filter((t) => !p.tags.includes(t))];
     // Las versiones de otros (remix, cover, sped up…) vienen desmarcadas; las variantes con texto propio, no.
-    const otherVersion = p.tags.some((t) => KNOWN_VERSION_TAGS.includes(t));
+    const otherVersion = versionTags.some((t) => KNOWN_VERSION_TAGS.includes(t));
     return {
       ...entry,
       credits,
@@ -176,7 +179,7 @@ export function analyzeEntries(
       duplicateOf,
       inLibrary,
       versionGroup,
-      versionTags: p.tags,
+      versionTags,
       alreadyDownloaded,
       selected: !entry.unavailable && !duplicateOf && !inLibrary && !alreadyDownloaded && !otherVersion,
     };

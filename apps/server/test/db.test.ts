@@ -63,7 +63,9 @@ describe('base de datos', () => {
     }
     const cols = (db.prepare('PRAGMA table_info(yt_items)').all() as { name: string }[]).map((c) => c.name);
     expect(cols).toEqual(expect.arrayContaining(['credits', 'version_tags']));
-    expect(db.prepare('SELECT video_id, credits FROM yt_items').all()).toEqual([{ video_id: 'v', credits: null }]);
+    expect(db.prepare('SELECT video_id, credits FROM yt_items').all()).toEqual([
+      { video_id: 'v', credits: null },
+    ]);
   });
 
   it('serverId persiste', () => {

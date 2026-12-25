@@ -90,8 +90,12 @@ export function downloadRoutes(app: FastifyInstance, deps: AppDeps, downloads: D
       throw err;
     }
     const analyzed = analyzeEntries(raw.entries, libraryTracks(db));
-    // sort es estable: dentro de cada grupo queda el orden de YouTube.
-    const entries = [...analyzed].sort((a, b) => Number(b.official) - Number(a.official));
+    // Primero lo oficial y, dentro de eso, la versión sin marcas ("(El Último Concierto)" va después). sort es
+    // estable: en cada grupo queda el orden de YouTube.
+    const rank = (e: (typeof analyzed)[number]) => (e.official ? 0 : 2) + (e.versionTags.length > 0 ? 1 : 0);
+    const sorted = [...analyzed].sort((a, b) => rank(a) - rank(b));
+    // Se busca una canción: solo puede venir marcado el mejor resultado (si ya lo tenés, ninguno), no veinte copias.
+    const entries = sorted.map((e, i) => (e.selected && i > 0 ? { ...e, selected: false } : e));
     return {
       kind: 'video',
       ytPlaylistId: null,

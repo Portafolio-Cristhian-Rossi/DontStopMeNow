@@ -125,6 +125,19 @@ describe('versiones en una playlist real', () => {
 });
 
 describe('analyzeEntries', () => {
+  it('un cover con el original nombrado del lado de la canción lleva la marca y viene desmarcado', () => {
+    const [r] = analyzeEntries(
+      [e('mm', 'Persiana Americana (Soda Stereo Cover) - Martin Miller - Live In Studio', 'Martin Miller')],
+      [],
+    );
+    expect(r!.versionTags).toEqual(expect.arrayContaining(['cover']));
+    expect(r!.credits).toEqual([
+      { name: 'Martin Miller', role: 'main' },
+      { name: 'Soda Stereo', role: 'original' },
+    ]);
+    expect(r!.selected).toBe(false);
+  });
+
   it('trae los créditos y desmarca un remix de otro', () => {
     const [r] = analyzeEntries(
       [e('a', 'Soda Stereo - Persiana Americana (DJ Kolo Remix)', 'Remixes Club')],

@@ -21,6 +21,32 @@ const COVER = /^(?:cover\s+(?:de|by|of)\s+(.+)|(.+?)\s+cover)$/i;
 /** "(Official Remix)", "(Extended Remix)": no nombran a nadie. */
 const NOT_A_NAME = /^(official|oficial|original|extended|radio|club|the)$/i;
 
+/** El grupo ("Soda Stereo Cover", "DJ Kolo Remix") nombra al original o al remixer. */
+function groupNamesSomeone(inner: string): boolean {
+  const t = inner.trim();
+  const name = (REMIX.exec(t)?.[1] ?? COVER.exec(t)?.[1] ?? COVER.exec(t)?.[2])?.trim();
+  return Boolean(name) && !NOT_A_NAME.test(name!);
+}
+
+/** El texto tiene un "(X Remix)" o "(X cover)" con un nombre de verdad. */
+function namesSomeone(text: string): boolean {
+  return [...text.matchAll(GROUP)].some(([, inner]) => groupNamesSomeone(inner!));
+}
+
+/**
+ * En "Canción (X Cover) - Intérprete" la canción va primero; al bajarlo, yt-dlp la toma como artista. Devuelve el
+ * nombre de la canción sin el grupo del crédito ("Persiana Americana"), o null si el título no viene en ese orden.
+ */
+export function reversedSongTitle(title: string): string | null {
+  const split = SPLIT.exec(title);
+  if (!split || !namesSomeone(split[1]!)) return null;
+  const song = split[1]!
+    .replace(GROUP, (group, inner: string) => (groupNamesSomeone(inner) ? ' ' : group))
+    .replace(/\s+/g, ' ')
+    .trim();
+  return song || null;
+}
+
 /** Nombre del canal sin " - Topic", "VEVO" ni " Official". */
 function channelName(channel: string | null): string {
   return (channel ?? '')
@@ -36,10 +62,16 @@ function channelName(channel: string | null): string {
  * vienen, con mayúsculas y tildes.
  */
 export function detectCredits(title: string, channel: string | null, ytArtists?: string[]): DetectedCredits {
-  const versionTags = parseSongTitle(title, channel).tags.filter((t) => KNOWN_VERSION_TAGS.includes(t));
+  const parsedTags = parseSongTitle(title, channel).tags.filter((t) => KNOWN_VERSION_TAGS.includes(t));
   const split = SPLIT.exec(title);
   let mainName = split ? split[1]!.trim() : channelName(channel);
   let rest = split ? split[2]! : title;
+  // "Canción (X Cover) - Intérprete": un cover o remix con nombre del lado izquierdo dice que ahí está la canción y
+  // el intérprete a la derecha (hasta el próximo guion: "- Live In Studio" no es parte del nombre).
+  if (split && namesSomeone(split[1]!)) {
+    rest = split[1]!;
+    mainName = (SPLIT.exec(split[2]!)?.[1] ?? split[2]!).trim();
+  }
 
   const extra: Credit[] = [];
   const add = (name: string | undefined, role: Credit['role']) => {
@@ -75,6 +107,13 @@ export function detectCredits(title: string, channel: string | null, ytArtists?:
       : [];
   const seen = new Set(mains.map((c) => normalizeKey(c.name)));
   const credits = [...mains, ...extra.filter((c) => !seen.has(normalizeKey(c.name)))];
+  // Si se nombra al original o al remixer, la marca va aunque el título la escriba de otra forma.
+  const versionTags = [...parsedTags];
+  const ensure = (role: Credit['role'], tag: string) => {
+    if (credits.some((c) => c.role === role) && !versionTags.includes(tag)) versionTags.push(tag);
+  };
+  ensure('original', 'cover');
+  ensure('remixer', 'remix');
 
   const sameAsChannel =
     Boolean(split) && mainName !== '' && normalizeKey(channelName(channel)) === normalizeKey(mainName);

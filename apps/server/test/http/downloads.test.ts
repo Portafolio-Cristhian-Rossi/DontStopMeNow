@@ -107,8 +107,11 @@ describe('rutas de descargas', () => {
           e.selected,
         ]),
     ).toEqual([
+      // Primero lo oficial y, dentro de eso, la versión sin marcas; se preselecciona solo la primera.
       ['ok5', true, true],
+      ['ok7', true, false],
       ['ok4', false, false],
+      ['ok6', false, false],
     ]);
     const empty = await app.inject({
       method: 'POST',

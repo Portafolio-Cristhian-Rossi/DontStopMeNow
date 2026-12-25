@@ -440,6 +440,18 @@ describe('cola de descargas', () => {
       });
     });
 
+    it('un cover escrito "Canción (X Cover) - Intérprete" queda con el nombre de la canción', async () => {
+      await q.stop();
+      q = makeQueue({ scanner: { scanScopes: fakeScan() } });
+      q.start();
+      const title = 'Persiana Americana (Soda Stereo Cover) - Martin Miller - Live In Studio';
+      q.enqueue(req({ items: [{ ...item('ok1', 1), title, credits, versionTags: ['cover'] }] }));
+      await q.idle();
+      expect(db.prepare('SELECT title FROM track_edits WHERE fingerprint = ?').get('fp-ok1')).toEqual({
+        title: 'Persiana Americana',
+      });
+    });
+
     it('no pisa los créditos que la canción ya tenía', async () => {
       db.prepare(
         "INSERT INTO track_credits (fingerprint, position, name, role) VALUES ('fp-ok1', 0, 'Mía', 'main')",

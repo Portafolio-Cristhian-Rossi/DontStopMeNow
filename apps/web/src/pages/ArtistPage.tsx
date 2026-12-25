@@ -53,6 +53,8 @@ function MergeDialog({ name, others, onClose }: { name: string; others: string[]
         queryClient.invalidateQueries({ queryKey: queryKeys.libraryEdits }),
       ]);
       notify(`${name} ahora se muestra como ${target}`);
+      // La página se reusa para el otro artista: el diálogo se cierra antes de ir.
+      onClose();
       navigate(artistPath(target));
     } catch (err) {
       setError(err instanceof Error ? err.message : String(err));

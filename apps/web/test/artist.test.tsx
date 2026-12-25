@@ -77,6 +77,7 @@ describe('página de artista', () => {
       artist: 'Fulana',
     });
     await waitFor(() => expect(location()).toBe('/biblioteca/artistas/Fulana'));
+    expect(screen.queryByRole('dialog')).not.toBeInTheDocument();
   });
 
   it('un artista unido muestra "Incluye" y se puede separar', async () => {

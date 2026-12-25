@@ -53,7 +53,17 @@ if (args.includes('--version')) {
         id: url,
         title: url,
         entries: [
+          {
+            ...entry('ok7'),
+            title: 'Soda Stereo - Persiana Americana (El Último Concierto)',
+            channel: 'Soda Stereo',
+          },
           { ...entry('ok4'), title: 'Persiana Americana (sped up)', channel: '7clouds Rock' },
+          {
+            ...entry('ok6'),
+            title: 'Soda Stereo - Persiana Americana (Remasterizado)',
+            channel: 'Music Box',
+          },
           { ...entry('ok5'), title: 'Soda Stereo - Persiana Americana', channel: 'Soda Stereo' },
         ],
       }),
