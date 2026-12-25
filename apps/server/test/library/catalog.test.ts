@@ -115,4 +115,23 @@ describe('buildCatalog', () => {
     db.prepare('INSERT INTO album_moves (old_id, new_id, moved_at) VALUES (?, ?, ?)').run('c', 'd', 0);
     expect(buildCatalog(db, 's').albumMoves).toEqual({ a: 'b' });
   });
+
+  it('manda los álbumes que salieron de otro, si existen', async () => {
+    db.prepare("INSERT INTO albums (id, title, artist) VALUES ('b', 'Demos', 'X')").run();
+    const add = db.prepare('INSERT INTO album_splits (old_id, new_id, moved_at) VALUES (?, ?, ?)');
+    add.run('a', 'b', Date.now());
+    add.run('a', 'ya-no-existe', Date.now());
+    add.run('c', 'b', 0);
+    expect(buildCatalog(db, 's').albumSplits).toEqual({ a: ['b'] });
+  });
+
+  it('no manda un movimiento si el álbum viejo volvió a existir', async () => {
+    db.prepare("INSERT INTO albums (id, title, artist) VALUES ('a', 'Signos', 'Soda Stereo')").run();
+    db.prepare('INSERT INTO album_moves (old_id, new_id, moved_at) VALUES (?, ?, ?)').run(
+      'a',
+      'b',
+      Date.now(),
+    );
+    expect(buildCatalog(db, 's').albumMoves).toBeUndefined();
+  });
 });

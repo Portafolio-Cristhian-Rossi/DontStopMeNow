@@ -172,3 +172,43 @@ describe('reversedSongTitle', () => {
     expect(reversedSongTitle('Persiana Americana')).toBeNull();
   });
 });
+
+describe('detectCredits: palabras que no son artistas', () => {
+  const extras = (title: string) =>
+    detectCredits(title, 'Canal Cualquiera').credits.filter((c) => c.role !== 'main');
+
+  it.each([
+    'Soda Stereo - Persiana Americana (Acoustic Cover)',
+    'Soda Stereo - Persiana Americana (Piano Cover)',
+    'Soda Stereo - Persiana Americana (Cover Acústico)',
+    'Soda Stereo - Persiana Americana (Rock Cover en Español)',
+    'Soda Stereo - Persiana Americana (Slowed Remix)',
+    'Soda Stereo - Persiana Americana (TikTok Remix)',
+    'Soda Stereo - Persiana Americana (Lo-Fi Remix)',
+    'Soda Stereo - Persiana Americana (Female Version Cover)',
+  ])('"%s" no inventa un original ni un remixer', (title) => {
+    expect(extras(title)).toEqual([]);
+  });
+
+  it('un cover o remix sin nombre igual lleva su marca', () => {
+    expect(detectCredits('Soda Stereo - Persiana Americana (Piano Cover)', 'X').versionTags).toContain(
+      'cover',
+    );
+    expect(detectCredits('Soda Stereo - Persiana Americana (Slowed Remix)', 'X').versionTags).toContain(
+      'remix',
+    );
+  });
+
+  it('"(Cover by X)" nombra a quien la canta; el original es el artista del título', () => {
+    expect(detectCredits('Leonard Cohen - Hallelujah (Cover by Pentatonix)', 'Lyrics Hub').credits).toEqual([
+      { name: 'Pentatonix', role: 'main' },
+      { name: 'Leonard Cohen', role: 'original' },
+    ]);
+  });
+
+  it('el título invertido no se queda con el ruido de YouTube', () => {
+    expect(reversedSongTitle('Persiana Americana (Soda Stereo Cover) (Official Video) - Fulana')).toBe(
+      'Persiana Americana',
+    );
+  });
+});

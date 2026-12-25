@@ -66,6 +66,10 @@ function artistFromChannel(channel: string | null): string | null {
 
 const collapse = (s: string) => s.replace(/\s+/g, ' ').trim();
 
+/** El texto de un paréntesis es solo ruido de YouTube: "Official Video", "Letra", "HD". */
+export const isNoiseGroup = (inner: string): boolean =>
+  collapse(fold(inner).replace(NOISE_IN_GROUPS, ' ')) === '';
+
 export function parseSongTitle(title: string, channel: string | null): ParsedSong {
   const split = /^(.+?)\s+[-–—]\s+(.+)$/.exec(title);
   const artist = split ? fold(split[1]!) || null : artistFromChannel(channel);

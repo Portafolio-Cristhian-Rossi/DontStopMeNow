@@ -1,4 +1,4 @@
-import { KNOWN_VERSION_TAGS, parseSongTitle } from './dedupe.ts';
+import { KNOWN_VERSION_TAGS, isNoiseGroup, parseSongTitle } from './dedupe.ts';
 import { normalizeKey } from './normalize.ts';
 import type { Credit } from './schemas.ts';
 
@@ -17,15 +17,39 @@ const GROUP = /[([【]([^)\]】]*)[)\]】]/g;
 const FEAT = /^(?:feat\.?|ft\.?|featuring)\s+(.+)$/i;
 const LOOSE_FEAT = /(?:^|\s)(?:feat\.?|ft\.?|featuring)\s+(.+)$/i;
 const REMIX = /^(.*?)\s*remix$/i;
-const COVER = /^(?:cover\s+(?:de|by|of)\s+(.+)|(.+?)\s+cover)$/i;
-/** "(Official Remix)", "(Extended Remix)": no nombran a nadie. */
-const NOT_A_NAME = /^(official|oficial|original|extended|radio|club|the)$/i;
+const COVER = /^(?:cover\s+(?:de|of)\s+(.+)|(.+?)\s+cover)$/i;
+/** "(Cover by X)": X es quien la canta, no el original. */
+const COVER_BY = /^cover\s+by\s+(.+)$/i;
+
+/**
+ * Palabras de estilo, instrumento, idioma o plataforma: "(Piano Cover)", "(Slowed Remix)", "(Official Remix)" no
+ * nombran a nadie. Un "nombre" hecho solo de estas palabras no es un artista.
+ */
+const NOT_A_NAME_WORDS = new Set(
+  (
+    'official oficial original extended radio club the a an el la los las un una ' +
+    'acoustic acustico acústico piano guitar guitarra guitarras bass bajo drum drums bateria batería violin violín ' +
+    'cello ukulele orchestral orquesta orquestal instrumental vocal vocals acapella a-cappella cappella unplugged ' +
+    'live vivo en rock metal pop punk jazz blues reggae reggaeton cumbia salsa bachata trap rap hip-hop hiphop ' +
+    'lofi lo-fi phonk house techno edm dance electronic electrónica electronica dubstep drill funk disco synthwave ' +
+    'slowed reverb sped up nightcore 8d bass-boosted boosted tiktok tik tok youtube spotify viral ' +
+    'spanish español espanol english inglés ingles portuguese portugués japanese japonés version versión ver ' +
+    'female male girl boy cover remix mix edit short full new nuevo nueva 2023 2024 2025 2026'
+  ).split(' '),
+);
+const isNotAName = (name: string): boolean => {
+  const words = name
+    .toLowerCase()
+    .split(/[\s&+,/]+/)
+    .filter(Boolean);
+  return words.length === 0 || words.every((w) => NOT_A_NAME_WORDS.has(w));
+};
 
 /** El grupo ("Soda Stereo Cover", "DJ Kolo Remix") nombra al original o al remixer. */
 function groupNamesSomeone(inner: string): boolean {
   const t = inner.trim();
   const name = (REMIX.exec(t)?.[1] ?? COVER.exec(t)?.[1] ?? COVER.exec(t)?.[2])?.trim();
-  return Boolean(name) && !NOT_A_NAME.test(name!);
+  return Boolean(name) && !isNotAName(name!);
 }
 
 /** El texto tiene un "(X Remix)" o "(X cover)" con un nombre de verdad. */
@@ -41,7 +65,7 @@ export function reversedSongTitle(title: string): string | null {
   const split = SPLIT.exec(title);
   if (!split || !namesSomeone(split[1]!)) return null;
   const song = split[1]!
-    .replace(GROUP, (group, inner: string) => (groupNamesSomeone(inner) ? ' ' : group))
+    .replace(GROUP, (group, inner: string) => (groupNamesSomeone(inner) || isNoiseGroup(inner) ? ' ' : group))
     .replace(/\s+/g, ' ')
     .trim();
   return song || null;
@@ -76,8 +100,9 @@ export function detectCredits(title: string, channel: string | null, ytArtists?:
   const extra: Credit[] = [];
   const add = (name: string | undefined, role: Credit['role']) => {
     const clean = name?.trim();
-    if (clean && !NOT_A_NAME.test(clean)) extra.push({ name: clean, role });
+    if (clean && !isNotAName(clean)) extra.push({ name: clean, role });
   };
+  let coverBy: string | null = null;
 
   // "Artista ft. Otro - Canción": el invitado también puede venir del lado del artista.
   const featInMain = LOOSE_FEAT.exec(mainName);
@@ -91,13 +116,21 @@ export function detectCredits(title: string, channel: string | null, ytArtists?:
     const feat = FEAT.exec(text);
     const remix = REMIX.exec(text);
     const cover = COVER.exec(text);
-    if (feat) add(feat[1], 'featured');
+    const by = COVER_BY.exec(text);
+    if (by && !isNotAName(by[1]!.trim())) coverBy = by[1]!.trim();
+    else if (feat) add(feat[1], 'featured');
     else if (remix) add(remix[1], 'remixer');
     else if (cover) add(cover[1] ?? cover[2], 'original');
     return ' ';
   });
   const looseFeat = LOOSE_FEAT.exec(rest.trim());
   if (looseFeat) add(looseFeat[1], 'featured');
+
+  // "Artista - Canción (Cover by X)": canta X y el artista del título pasa a ser el original.
+  if (coverBy) {
+    if (mainName) extra.unshift({ name: mainName, role: 'original' });
+    mainName = coverBy;
+  }
 
   const fromYt = (ytArtists ?? []).map((a) => a.trim()).filter(Boolean);
   const mains: Credit[] = fromYt.length

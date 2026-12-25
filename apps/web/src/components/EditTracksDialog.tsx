@@ -72,6 +72,16 @@ export function EditTracksDialog({ trackIds, onClose }: Props) {
       if (draft.albumArtist.trim()) req.albumArtist = draft.albumArtist.trim();
       else if (single) req.albumArtist = null;
     }
+    if (!single) {
+      // Con varias, lo que se toca se suma a lo de cada una: no se pisan sus otros créditos ni sus marcas.
+      const credits = joinCredits(draft.artist, draft.extras);
+      const mains = credits.filter((c) => c.role === 'main').map((c) => c.name);
+      const extras = credits.filter((c) => c.role !== 'main');
+      if (mains.length) req.mainArtists = mains;
+      if (draft.tags.length) req.addVersionTags = KNOWN_VERSION_TAGS.filter((t) => draft.tags.includes(t));
+      if (extras.length) req.addCredits = extras;
+      return req;
+    }
     const tagsChanged = [...draft.tags].sort().join('|') !== [...initial.tags].sort().join('|');
     if (tagsChanged) req.versionTags = KNOWN_VERSION_TAGS.filter((t) => draft.tags.includes(t));
     const creditsChanged =
@@ -123,6 +133,12 @@ export function EditTracksDialog({ trackIds, onClose }: Props) {
       <div className="modal-backdrop" aria-hidden="true" onClick={() => onClose()} />
       <dialog open className="modal edit-tracks" aria-labelledby="edit-tracks-title">
         <h2 id="edit-tracks-title">{heading}</h2>
+        {!single && (
+          <p className="muted">
+            Lo que no completes queda como está. Las marcas y los créditos que agregues se suman a los que ya
+            tiene cada una.
+          </p>
+        )}
         <form onSubmit={save}>
           <label className="field">
             Título

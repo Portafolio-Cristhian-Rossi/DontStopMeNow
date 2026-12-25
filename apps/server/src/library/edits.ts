@@ -1,7 +1,9 @@
 import path from 'node:path';
 import type { DatabaseSync } from 'node:sqlite';
 import {
+  KNOWN_VERSION_TAGS,
   normalizeKey,
+  parseSongTitle,
   reversedSongTitle,
   type Credit,
   type EditTracksRequest,
@@ -45,8 +47,16 @@ function applyArrangement(db: DatabaseSync, bus: EventBus, change: () => void): 
         'ON CONFLICT (old_id) DO UPDATE SET new_id = excluded.new_id, moved_at = excluded.moved_at',
     );
     const follow = db.prepare('UPDATE album_moves SET new_id = ?, moved_at = ? WHERE new_id = ?');
+    const split = db.prepare(
+      'INSERT INTO album_splits (old_id, new_id, moved_at) VALUES (?, ?, ?) ' +
+        'ON CONFLICT (old_id, new_id) DO UPDATE SET moved_at = excluded.moved_at',
+    );
     for (const [oldAlbum, targets] of destinations) {
-      if (stillThere.has(oldAlbum) || targets.size !== 1) continue;
+      if (stillThere.has(oldAlbum) || targets.size !== 1) {
+        // Parte del álbum fue a otro lado (o se repartió): quien lo tenía marcado también marca los nuevos.
+        for (const t of targets) if (t !== oldAlbum) split.run(oldAlbum, t, now);
+        continue;
+      }
       const newAlbum = [...targets][0]!;
       // Quien seguía un movimiento anterior hacia el álbum viejo también tiene que llegar al nuevo.
       follow.run(newAlbum, now, oldAlbum);
@@ -87,6 +97,36 @@ const saveVersion = (db: DatabaseSync, fingerprint: string, tags: string[]) =>
     )
     .run(fingerprint, JSON.stringify(tags));
 
+/** Créditos y marcas que hoy muestra una canción: los guardados o, si no hay, los que salen de la etiqueta. */
+function currentArrangement(db: DatabaseSync, fingerprint: string): { credits: Credit[]; tags: string[] } {
+  const stored = db
+    .prepare('SELECT name, role FROM track_credits WHERE fingerprint = ? ORDER BY position')
+    .all(fingerprint) as Credit[];
+  const tag = db
+    .prepare(
+      `SELECT t.artist, COALESCE(e.title, t.title) AS title FROM tracks t
+       LEFT JOIN track_edits e ON e.fingerprint = t.fingerprint WHERE t.fingerprint = ? LIMIT 1`,
+    )
+    .get(fingerprint) as { artist: string; title: string } | undefined;
+  const version = db.prepare('SELECT tags FROM track_version WHERE fingerprint = ?').get(fingerprint) as
+    { tags: string } | undefined;
+  return {
+    credits: stored.length
+      ? stored.map((c) => ({ name: c.name, role: c.role }))
+      : [{ name: tag?.artist ?? '', role: 'main' }],
+    tags: version
+      ? (JSON.parse(version.tags) as string[])
+      : parseSongTitle(tag?.title ?? '', null).tags.filter((t) => KNOWN_VERSION_TAGS.includes(t)),
+  };
+}
+
+/** Suma créditos sin repetir el mismo nombre con el mismo rol. */
+function mergeCredits(credits: Credit[], extra: Credit[]): Credit[] {
+  const key = (c: Credit) => `${c.role}|${normalizeKey(c.name)}`;
+  const seen = new Set(credits.map(key));
+  return [...credits, ...extra.filter((c) => !seen.has(key(c)) && seen.add(key(c)))];
+}
+
 /** Corrige los datos de una o varias canciones (por huella: todas las copias del archivo cambian juntas). */
 export function editTracks(db: DatabaseSync, bus: EventBus, req: EditTracksRequest): void {
   if (req.title !== undefined && req.trackIds.length > 1) {
@@ -122,6 +162,17 @@ export function editTracks(db: DatabaseSync, bus: EventBus, req: EditTracksReque
       }
       if (req.credits) saveCredits(db, fp, req.credits);
       if (req.versionTags) saveVersion(db, fp, req.versionTags);
+      if (req.mainArtists || req.addCredits || req.addVersionTags) {
+        const now = currentArrangement(db, fp);
+        if (req.mainArtists || req.addCredits) {
+          const mains = req.mainArtists
+            ? req.mainArtists.map((name) => ({ name, role: 'main' as const }))
+            : now.credits.filter((c) => c.role === 'main');
+          const others = now.credits.filter((c) => c.role !== 'main');
+          saveCredits(db, fp, mergeCredits(mergeCredits(mains, others), req.addCredits ?? []));
+        }
+        if (req.addVersionTags) saveVersion(db, fp, [...new Set([...now.tags, ...req.addVersionTags])]);
+      }
     }
   });
 }

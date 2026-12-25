@@ -25,6 +25,28 @@ describe('editar datos', () => {
     });
   });
 
+  it('con varias canciones, artista, marcas y créditos se suman a lo de cada una', async () => {
+    const server = setup();
+    renderWithProviders(<App />, { route: '/biblioteca/canciones' });
+    await userEvent.click(await screen.findByRole('checkbox', { name: 'Seleccionar uno' }));
+    await userEvent.click(screen.getByRole('checkbox', { name: 'Seleccionar dos' }));
+    await userEvent.click(screen.getByRole('button', { name: /Editar datos…/ }));
+    const dialog = screen.getByRole('dialog', { name: 'Editar 2 canciones' });
+    expect(within(dialog).getByText(/se suman a los que ya tiene cada una/)).toBeInTheDocument();
+    await userEvent.type(within(dialog).getByLabelText('Artista principal'), 'Fulana, Mengano');
+    await userEvent.click(within(dialog).getByRole('checkbox', { name: 'En vivo' }));
+    await userEvent.click(within(dialog).getByRole('button', { name: 'Agregar crédito' }));
+    await userEvent.type(within(dialog).getByLabelText('Nombre del crédito 1'), 'Charly');
+    await userEvent.selectOptions(within(dialog).getByLabelText('Rol del crédito 1'), 'featured');
+    await userEvent.click(within(dialog).getByRole('button', { name: 'Guardar' }));
+    expect(callsTo(server, 'PATCH', '/api/admin/tracks')[0]!.body).toEqual({
+      trackIds: ['t1', 't2'],
+      mainArtists: ['Fulana', 'Mengano'],
+      addVersionTags: ['live'],
+      addCredits: [{ name: 'Charly', role: 'featured' }],
+    });
+  });
+
   it('desde el menú de una canción: título, marcas y créditos', async () => {
     const server = setup();
     renderWithProviders(<App />, { route: '/biblioteca/canciones' });

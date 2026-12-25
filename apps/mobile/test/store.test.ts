@@ -128,6 +128,24 @@ describe('LocalStore', () => {
       ]);
     });
 
+    it('un álbum que salió de uno marcado se marca al lado, una sola vez', () => {
+      const store = new LocalStore(sqliteDb());
+      store.replaceSelection([
+        { kind: 'album', id: 'A' },
+        { kind: 'album', id: 'Z' },
+      ]);
+      store.setCatalog({ ...makeCatalog(), albumSplits: { A: ['B', 'Z'], Q: ['R'] } }, '"8"');
+      expect(store.getSelection()).toEqual([
+        { kind: 'album', id: 'A' },
+        { kind: 'album', id: 'B' },
+        { kind: 'album', id: 'Z' },
+      ]);
+      // Si después se desmarca, no vuelve en la próxima sincronización.
+      store.replaceSelection([{ kind: 'album', id: 'A' }]);
+      store.setCatalog({ ...makeCatalog(), albumSplits: { A: ['B', 'Z'] } }, '"9"');
+      expect(store.getSelection()).toEqual([{ kind: 'album', id: 'A' }]);
+    });
+
     it('se aplican al guardar un catálogo que los trae', () => {
       const store = new LocalStore(sqliteDb());
       store.replaceSelection([{ kind: 'album', id: 'A' }]);

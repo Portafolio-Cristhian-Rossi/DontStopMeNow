@@ -178,4 +178,12 @@ export const MIGRATIONS: string[] = [
   ALTER TABLE yt_items ADD COLUMN credits TEXT;
   ALTER TABLE yt_items ADD COLUMN version_tags TEXT;
   `,
+  `
+  CREATE TABLE album_splits (
+    old_id TEXT NOT NULL,
+    new_id TEXT NOT NULL,
+    moved_at INTEGER NOT NULL,
+    PRIMARY KEY (old_id, new_id)
+  );
+  `,
 ];

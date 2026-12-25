@@ -64,6 +64,15 @@ export const EditTracksRequestSchema = z.object({
   albumArtist: editText.nullable().optional(),
   credits: z.array(CreditSchema).min(1).optional(),
   versionTags: z.array(z.string().trim().min(1).max(50)).optional(),
+  /** Con varias canciones: cambia solo los artistas principales; el resto de los créditos de cada una queda. */
+  mainArtists: z.array(editText).min(1).optional(),
+  /** Con varias canciones: suma estos créditos (no principales) a los que ya tiene cada una. */
+  addCredits: z
+    .array(CreditSchema.refine((c) => c.role !== 'main'))
+    .min(1)
+    .optional(),
+  /** Con varias canciones: suma estas marcas a las que ya tiene cada una. */
+  addVersionTags: z.array(z.string().trim().min(1).max(50)).min(1).optional(),
 });
 export type EditTracksRequest = z.infer<typeof EditTracksRequestSchema>;
 
@@ -104,6 +113,8 @@ export const CatalogSchema = z.object({
   playlists: z.array(PlaylistSchema),
   /** Álbumes que cambiaron de id por un arreglo (id viejo → nuevo), para que el celular siga lo marcado. */
   albumMoves: z.record(z.string(), z.string()).optional(),
+  /** Álbumes que recibieron canciones de otro que sigue existiendo o que se repartió: viejo → nuevos. */
+  albumSplits: z.record(z.string(), z.array(z.string())).optional(),
 });
 export type Catalog = z.infer<typeof CatalogSchema>;
 

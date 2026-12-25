@@ -152,8 +152,18 @@ export function buildCatalog(db: DatabaseSync, serverId: string): Catalog {
   }));
 
   const moves = db
-    .prepare('SELECT old_id, new_id FROM album_moves WHERE moved_at >= ?')
+    // Si el álbum viejo volvió a existir, ya no es un movimiento: seguirlo cambiaría lo marcado en el celular.
+    .prepare(
+      'SELECT old_id, new_id FROM album_moves WHERE moved_at >= ? AND old_id NOT IN (SELECT id FROM albums)',
+    )
     .all(Date.now() - ALBUM_MOVES_DAYS * 24 * 60 * 60 * 1000) as { old_id: string; new_id: string }[];
+  const splits = db
+    .prepare(
+      'SELECT old_id, new_id FROM album_splits WHERE moved_at >= ? AND new_id IN (SELECT id FROM albums) ORDER BY rowid',
+    )
+    .all(Date.now() - ALBUM_MOVES_DAYS * 24 * 60 * 60 * 1000) as { old_id: string; new_id: string }[];
+  const albumSplits: Record<string, string[]> = {};
+  for (const s of splits) (albumSplits[s.old_id] ??= []).push(s.new_id);
   const albumMoves = moves.length ? Object.fromEntries(moves.map((m) => [m.old_id, m.new_id])) : undefined;
 
   return {
@@ -163,5 +173,6 @@ export function buildCatalog(db: DatabaseSync, serverId: string): Catalog {
     albums,
     playlists,
     ...(albumMoves ? { albumMoves } : {}),
+    ...(splits.length ? { albumSplits } : {}),
   };
 }

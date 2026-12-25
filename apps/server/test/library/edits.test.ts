@@ -51,9 +51,62 @@ describe('editTracks', () => {
     expect(track('uno').albumId).toBe(albumId('Soda Stereo', 'Clásicos'));
   });
 
-  it('mover una sola de dos canciones no registra nada', () => {
+  describe('varias canciones: solo cambia lo que se toca', () => {
+    beforeEach(() => {
+      editTracks(db, bus, {
+        trackIds: [ids['tres (cover)']!],
+        credits: [
+          { name: '7clouds Rock', role: 'main' },
+          { name: 'Soda Stereo', role: 'original' },
+        ],
+        versionTags: ['cover'],
+      });
+    });
+
+    it('mainArtists cambia los principales y deja el original y las marcas de cada una', () => {
+      editTracks(db, bus, { trackIds: [ids['tres (cover)']!, ids.uno!], mainArtists: ['Fulana'] });
+      expect(track('tres (cover)')).toMatchObject({
+        credits: [
+          { name: 'Fulana', role: 'main' },
+          { name: 'Soda Stereo', role: 'original' },
+        ],
+        versionTags: ['cover'],
+      });
+      expect(track('uno').credits).toEqual([{ name: 'Fulana', role: 'main' }]);
+    });
+
+    it('addCredits suma un invitado sin tocar el principal', () => {
+      editTracks(db, bus, {
+        trackIds: [ids['tres (cover)']!, ids.uno!],
+        addCredits: [{ name: 'Charly', role: 'featured' }],
+      });
+      expect(track('tres (cover)').credits).toEqual([
+        { name: '7clouds Rock', role: 'main' },
+        { name: 'Soda Stereo', role: 'original' },
+        { name: 'Charly', role: 'featured' },
+      ]);
+      expect(track('uno').credits).toEqual([
+        { name: 'Soda Stereo', role: 'main' },
+        { name: 'Charly', role: 'featured' },
+      ]);
+    });
+
+    it('addVersionTags suma marcas a las que ya tenía cada una', () => {
+      editTracks(db, bus, { trackIds: [ids['tres (cover)']!, ids.uno!], addVersionTags: ['live'] });
+      expect(track('tres (cover)').versionTags).toEqual(['cover', 'live']);
+      expect(track('uno').versionTags).toEqual(['live']);
+    });
+  });
+
+  it('mover una sola de dos canciones anota de qué álbum salió, sin moverlo', () => {
     editTracks(db, bus, { trackIds: [ids.uno!], album: 'Clásicos' });
     expect(moves()).toEqual([]);
+    expect(
+      db
+        .prepare('SELECT old_id, new_id FROM album_splits')
+        .all()
+        .map((r) => ({ ...r })),
+    ).toEqual([{ old_id: albumId('Soda Stereo', 'Signos'), new_id: albumId('Soda Stereo', 'Clásicos') }]);
   });
 
   it('cambia título, créditos y marcas, y sube la revisión', () => {

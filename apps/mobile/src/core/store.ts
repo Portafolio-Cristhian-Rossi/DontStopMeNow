@@ -103,6 +103,37 @@ export class LocalStore {
     );
     this.cachedCatalog = { catalog, etag };
     if (catalog.albumMoves) this.applyAlbumMoves(catalog.albumMoves);
+    if (catalog.albumSplits) this.applyAlbumSplits(catalog.albumSplits);
+  }
+
+  /**
+   * Un álbum marcado del que salieron canciones hacia otros (se agruparon o se repartieron en la compu): los nuevos se
+   * marcan al lado, una sola vez por cada par, para que esas canciones no se borren del celular.
+   */
+  applyAlbumSplits(splits: Record<string, string[]>): void {
+    const applied = new Set<string>(JSON.parse(this.getSetting('appliedAlbumSplits') ?? '[]') as string[]);
+    const current = this.getSelection();
+    const seen = new Set(current.map((s) => `${s.kind}:${s.id}`));
+    const next: Selection[] = [];
+    let changed = false;
+    for (const s of current) {
+      next.push(s);
+      if (s.kind !== 'album') continue;
+      for (const id of splits[s.id] ?? []) {
+        const pair = `${s.id}>${id}`;
+        if (applied.has(pair)) continue;
+        applied.add(pair);
+        changed = true;
+        if (seen.has(`album:${id}`)) continue;
+        seen.add(`album:${id}`);
+        next.push({ kind: 'album', id });
+      }
+    }
+    if (!changed) return;
+    // Solo se recuerdan los pares que el servidor todavía manda, así la lista no crece para siempre.
+    const sent = new Set(Object.entries(splits).flatMap(([old, ids]) => ids.map((id) => `${old}>${id}`)));
+    this.setSetting('appliedAlbumSplits', JSON.stringify([...applied].filter((p) => sent.has(p))));
+    this.replaceSelection(next);
   }
 
   /**
