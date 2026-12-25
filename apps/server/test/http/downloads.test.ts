@@ -89,6 +89,22 @@ describe('rutas de descargas', () => {
     expect(bad.json().error.message).toBe('[youtube] bad: Video unavailable');
   });
 
+  it('preview de una Mix de YouTube (list=RD…) la marca como Mix', async () => {
+    const { app } = await setup();
+    const mix = await app.inject({
+      method: 'POST',
+      url: '/api/admin/downloads/preview',
+      payload: { url: 'https://www.youtube.com/watch?v=ok1&list=RDok1' },
+    });
+    expect(mix.json()).toMatchObject({ isMix: true, ytPlaylistId: 'RDok1' });
+    const normal = await app.inject({
+      method: 'POST',
+      url: '/api/admin/downloads/preview',
+      payload: { url: PLAYLIST },
+    });
+    expect(normal.json().isMix).toBe(false);
+  });
+
   it('flujo completo: encolar, fuente guardada, buscar nuevas, quitar y olvidar', async () => {
     const { app, deps, rootId } = await setup();
     const job = await app.inject({

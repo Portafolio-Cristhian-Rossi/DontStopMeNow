@@ -53,6 +53,7 @@ const SOURCE: YtSource = {
 
 const CHECK: Preview = {
   kind: 'playlist',
+  isMix: false,
   ytPlaylistId: 'PL1',
   title: 'Persona 3-4-5 Best Tracks',
   url: SOURCE.url,

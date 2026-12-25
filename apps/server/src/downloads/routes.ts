@@ -1,4 +1,6 @@
 import {
+  MIX_DEFAULT_SELECTED,
+  isMixPlaylistId,
   EnqueueRequestSchema,
   PreviewRequestSchema,
   SetYtDlpPathRequestSchema,
@@ -22,7 +24,7 @@ import {
   listSources,
   touchSourceChecked,
 } from './store.ts';
-import { YtDlpError, type YtDlp } from './ytdlp.ts';
+import { YtDlpError, friendlyYtDlpMessage, type YtDlp } from './ytdlp.ts';
 
 export interface Downloads {
   settings: YtDlpSettings;
@@ -50,11 +52,14 @@ export function downloadRoutes(app: FastifyInstance, deps: AppDeps, downloads: D
     try {
       raw = await ytdlp.preview(url);
     } catch (err) {
-      if (err instanceof YtDlpError) throw new HttpError(400, 'bad_request', err.message);
+      if (err instanceof YtDlpError)
+        throw new HttpError(400, 'bad_request', friendlyYtDlpMessage(err.message));
       throw err;
     }
     const source = raw.ytPlaylistId ? findSourceByPlaylistId(db, raw.ytPlaylistId) : undefined;
     const downloaded = source ? downloadedVideoIds(db, source.id) : new Set<string>();
+    const analyzed = analyzeEntries(raw.entries, libraryTracks(db), downloaded);
+    const isMix = raw.kind === 'playlist' && isMixPlaylistId(raw.ytPlaylistId);
     return {
       kind: raw.kind,
       ytPlaylistId: raw.ytPlaylistId,
@@ -63,7 +68,9 @@ export function downloadRoutes(app: FastifyInstance, deps: AppDeps, downloads: D
       playlistSize: raw.entries.length,
       sourceId: source?.id ?? null,
       destination: source ? { rootId: source.rootId, folder: source.folder } : null,
-      entries: analyzeEntries(raw.entries, libraryTracks(db), downloaded),
+      isMix,
+      // En una Mix solo vienen marcadas las primeras: es una radio que no termina, no una playlist elegida.
+      entries: analyzed.map((e, i) => (isMix && i >= MIX_DEFAULT_SELECTED ? { ...e, selected: false } : e)),
     };
   }
 

@@ -263,9 +263,17 @@ export const PreviewSchema = z.object({
   playlistSize: z.number().int(),
   sourceId: z.number().int().nullable(),
   destination: z.object({ rootId: z.number().int(), folder: z.string() }).nullable(),
+  /** Mix de YouTube (list=RD…): una radio casi infinita, no una playlist de verdad. */
+  isMix: z.boolean().default(false),
   entries: z.array(AnalyzedEntrySchema),
 });
 export type Preview = z.infer<typeof PreviewSchema>;
+
+/** Canciones de una Mix que vienen marcadas por defecto. */
+export const MIX_DEFAULT_SELECTED = 25;
+
+/** Las Mix de YouTube son listas automáticas con ids que empiezan con RD. */
+export const isMixPlaylistId = (id: string | null) => Boolean(id?.startsWith('RD'));
 
 export const EnqueueRequestSchema = z.object({
   url: z.string(),

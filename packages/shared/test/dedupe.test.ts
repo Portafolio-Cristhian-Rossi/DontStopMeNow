@@ -176,6 +176,22 @@ describe('analyzeEntries', () => {
     ]);
   });
 
+  it('reconoce lo que bajó la app, con el canal o con el artista del título como etiqueta', () => {
+    const lib = [
+      { id: 'viejo', title: 'Soda Stereo - De Música Ligera (Lyrics)', artist: '7clouds Rock' },
+      { id: 'nuevo', title: 'Persiana Americana', artist: 'Soda Stereo' },
+    ];
+    const r = analyzeEntries(
+      [
+        e('a', 'Soda Stereo - De Música Ligera (Lyrics)', '7clouds Rock'),
+        e('b', 'Soda Stereo - Persiana Americana (Letra)', 'LowDrow'),
+        e('c', 'Otro - De Música Ligera', 'X'),
+      ],
+      lib,
+    );
+    expect(r.map((x) => x.inLibrary)).toEqual(['viejo', 'nuevo', null]);
+  });
+
   it('no disponibles y ya bajados vienen desmarcados', () => {
     const r = analyzeEntries(
       [e('a', '[Private video]', null, { unavailable: true }), e('b', 'X - Y')],

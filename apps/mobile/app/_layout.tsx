@@ -54,6 +54,8 @@ export default function RootLayout() {
                 options={{ title: 'Vincular con la compu', headerShown: false }}
               />
               <Stack.Screen name="album/[id]" options={{ title: 'Álbum' }} />
+              <Stack.Screen name="artista/[name]" options={{ title: 'Artista' }} />
+              <Stack.Screen name="previa/[kind]/[id]" options={{ title: 'Vista previa' }} />
               <Stack.Screen name="lista/[id]" options={{ title: 'Lista' }} />
               <Stack.Screen
                 name="reproductor"

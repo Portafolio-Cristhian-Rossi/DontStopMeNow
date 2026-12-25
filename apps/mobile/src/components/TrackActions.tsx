@@ -1,9 +1,10 @@
 import { Ionicons } from '@expo/vector-icons';
-import type { Track } from '@dsmn/shared';
+import type { Catalog, Track } from '@dsmn/shared';
 import { router } from 'expo-router';
 import { useEffect, useState, type ComponentProps } from 'react';
 import { AccessibilityInfo, Modal, Pressable, StyleSheet, View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
+import { libraryView } from '../core/library.ts';
 import { useApp } from '../state/AppContext.tsx';
 import { usePlayer } from '../state/PlayerContext.tsx';
 import { Text } from '../ui/Text.tsx';
@@ -39,16 +40,20 @@ function Action({
 export function TrackActions({
   track,
   showAlbum = true,
+  showArtist = true,
   playlistId,
   onClose,
 }: {
   track: Track | null;
   showAlbum?: boolean;
+  /** "Ir al artista"; se oculta en la pantalla del propio artista. */
+  showArtist?: boolean;
   playlistId?: string;
   onClose(): void;
 }) {
   const player = usePlayer();
   const app = useApp();
+  const artistName = track && showArtist ? artistOf(track, app.catalog, app.downloadedIds) : null;
   const [adding, setAdding] = useState<string[] | null>(null);
   const insets = useSafeAreaInsets();
   const [reduceMotion, setReduceMotion] = useState(false);
@@ -119,6 +124,15 @@ export function TrackActions({
                 onPress={run(() => router.push({ pathname: '/album/[id]', params: { id: track.albumId } }))}
               />
             )}
+            {artistName && (
+              <Action
+                icon="person-outline"
+                label={`Ir a ${artistName}`}
+                onPress={run(() =>
+                  router.push({ pathname: '/artista/[name]', params: { name: artistName } }),
+                )}
+              />
+            )}
             <Action icon="close" label="Cancelar" onPress={onClose} />
           </View>
         )}
@@ -181,3 +195,12 @@ const styles = StyleSheet.create({
   actionText: { fontSize: 16, fontWeight: '500' },
   pressed: { backgroundColor: colors.surface3 },
 });
+
+/** El artista de la canción con pantalla propia: el suyo o, si no tiene, el de su álbum. */
+function artistOf(track: Track, catalog: Catalog | null, downloadedIds: Set<string>): string | null {
+  if (!catalog) return null;
+  const artists = libraryView(catalog, downloadedIds).artists;
+  const own = artists.find((a) => a.name === track.artist && a.trackIds.includes(track.id));
+  if (own) return own.name;
+  return artists.find((a) => a.trackIds.includes(track.id))?.name ?? null;
+}

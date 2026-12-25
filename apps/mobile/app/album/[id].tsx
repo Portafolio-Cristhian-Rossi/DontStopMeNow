@@ -1,7 +1,7 @@
 import { formatDuration, type Track } from '@dsmn/shared';
-import { Stack, useLocalSearchParams } from 'expo-router';
+import { router, Stack, useLocalSearchParams } from 'expo-router';
 import { useCallback, useState } from 'react';
-import { FlatList, StyleSheet, View } from 'react-native';
+import { FlatList, Pressable, StyleSheet, View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { Cover } from '../../src/components/Cover.tsx';
 import { MiniPlayer } from '../../src/components/MiniPlayer.tsx';
@@ -9,6 +9,7 @@ import { PlayButtons } from '../../src/components/PlayButtons.tsx';
 import { TrackActions } from '../../src/components/TrackActions.tsx';
 import { TrackRow } from '../../src/components/TrackRow.tsx';
 import { libraryView } from '../../src/core/library.ts';
+import { plural } from '../../src/core/text.ts';
 import { useApp } from '../../src/state/AppContext.tsx';
 import { usePlayer } from '../../src/state/PlayerContext.tsx';
 import { Text } from '../../src/ui/Text.tsx';
@@ -45,8 +46,15 @@ export default function AlbumScreen() {
               <Text font="display" style={styles.title} accessibilityRole="header">
                 {album.title}
               </Text>
+              <Pressable
+                onPress={() => router.push({ pathname: '/artista/[name]', params: { name: album.artist } })}
+                accessibilityRole="link"
+                accessibilityLabel={`Ir a ${album.artist}`}
+              >
+                <Text style={styles.artistLink}>{album.artist}</Text>
+              </Pressable>
               <Text style={styles.details}>
-                {[album.artist, album.year, `${tracks.length} canciones`, formatDuration(total)]
+                {[album.year, plural(tracks.length, 'canción', 'canciones'), formatDuration(total)]
                   .filter(Boolean)
                   .join(' · ')}
               </Text>
@@ -85,4 +93,5 @@ const styles = StyleSheet.create({
   },
   title: { fontSize: 28, fontWeight: '800', textAlign: 'center', lineHeight: 32 },
   details: { color: colors.textSoft, textAlign: 'center' },
+  artistLink: { color: colors.text, fontWeight: '600', textAlign: 'center', textDecorationLine: 'underline' },
 });

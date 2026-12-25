@@ -119,10 +119,16 @@ export function analyzeEntries(
 ): AnalyzedEntry[] {
   const parsed = entries.map((e) => parseSongTitle(e.title, e.channel));
 
-  const libraryByKey = new Map<string, { id: string; artist: string }[]>();
+  /**
+   * Cada canción de la biblioteca con los artistas posibles: el de su etiqueta y, si el título trae
+   * "Artista - Canción", ese (lo bajado de YouTube antes tenía el canal como artista).
+   */
+  const libraryByKey = new Map<string, { id: string; artists: string[] }[]>();
   for (const track of library) {
-    const key = songKey(parseSongTitle(track.title, null));
-    libraryByKey.set(key, [...(libraryByKey.get(key) ?? []), { id: track.id, artist: fold(track.artist) }]);
+    const parsedTrack = parseSongTitle(track.title, null);
+    const key = songKey(parsedTrack);
+    const artists = [fold(track.artist), ...(parsedTrack.artist ? [parsedTrack.artist] : [])];
+    libraryByKey.set(key, [...(libraryByKey.get(key) ?? []), { id: track.id, artists }]);
   }
 
   const tagSetsByBase = new Map<string, Set<string>>();
@@ -145,7 +151,14 @@ export function analyzeEntries(
           break;
         }
       }
-      if (p.artist) inLibrary = libraryByKey.get(key)?.find((t) => t.artist === p.artist)?.id ?? null;
+      if (p.artist) {
+        // El artista del título o, si el título no lo trae, el del canal; el canal también vale (etiqueta vieja).
+        const candidates = [p.artist, artistFromChannel(entry.channel)].filter((a): a is string =>
+          Boolean(a),
+        );
+        inLibrary =
+          libraryByKey.get(key)?.find((t) => t.artists.some((a) => candidates.includes(a)))?.id ?? null;
+      }
       if ((tagSetsByBase.get(p.base)?.size ?? 0) > 1) versionGroup = p.base;
     }
     const alreadyDownloaded = downloaded.has(entry.videoId);

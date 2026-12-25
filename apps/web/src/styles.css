@@ -722,9 +722,15 @@ button.pill,
 .eq {
   display: inline-flex;
   align-items: flex-end;
+  justify-content: center;
   gap: 2px;
   height: 14px;
   flex: none;
+}
+
+/* En la fila que suena, el ecualizador ocupa el lugar del botón de reproducir: el título no se corre. */
+.title-cell .eq {
+  width: 32px;
 }
 
 .eq span {
@@ -1289,7 +1295,9 @@ input[type='range']::-moz-range-thumb {
 
 td.secondary {
   color: var(--muted);
-  max-width: 220px;
+  /* Con max-width 0 la columna no se estira por su texto: se corta con … y el título conserva su lugar. */
+  max-width: 0;
+  width: 20%;
   overflow: hidden;
   text-overflow: ellipsis;
   white-space: nowrap;
@@ -1678,6 +1686,63 @@ dialog h2 {
 
 .preview-table td {
   vertical-align: middle;
+}
+
+/*
+ * Anchos fijos: el título se queda con el espacio que sobra y las marcas largas ("Versión: … (también #126,
+ * #535)") cortan línea en vez de ensanchar la tabla.
+ */
+.preview-table {
+  table-layout: fixed;
+}
+
+.preview-table th:nth-child(1) {
+  width: 44px;
+}
+
+.preview-table th:nth-child(2) {
+  width: 52px;
+}
+
+.preview-table th:nth-child(4) {
+  width: 18%;
+}
+
+.preview-table th:nth-child(5) {
+  width: 84px;
+}
+
+.preview-table th:nth-child(6) {
+  width: 26%;
+}
+
+.preview-table td {
+  overflow-wrap: break-word;
+}
+
+.preview-table .badge {
+  white-space: normal;
+}
+
+.preview-title {
+  min-width: 0;
+  display: flex;
+  align-items: center;
+  gap: 12px;
+}
+
+.preview-thumb {
+  width: 64px;
+  height: 36px;
+  flex: none;
+  border-radius: 6px;
+  object-fit: cover;
+  background: var(--surface-3);
+}
+
+.preview-scroll {
+  max-width: 100%;
+  overflow-x: auto;
 }
 
 .preview details {

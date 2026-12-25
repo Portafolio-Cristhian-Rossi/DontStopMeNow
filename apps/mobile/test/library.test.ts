@@ -19,7 +19,9 @@ describe('libraryView', () => {
     expect(view.albums.map((a) => [a.id, a.trackIds])).toEqual([['al1', ['t1', 't2']]]);
     expect(view.playlists.map((p) => [p.id, p.trackIds])).toEqual([['p1', ['t2']]]);
     expect(view.tracks.map((t) => t.id)).toEqual(['t1', 't2']);
-    expect(view.artists).toEqual([{ name: 'Zeta', albumIds: ['al1'] }]);
+    expect(view.artists).toEqual([
+      { name: 'Zeta', albumIds: ['al1'], trackIds: ['t1', 't2'], coverId: null },
+    ]);
   });
 
   it('ordena artistas con criterio español', () => {
@@ -32,6 +34,41 @@ describe('libraryView', () => {
       playlists: [],
     });
     expect(libraryView(catalog, new Set(['a', 'b'])).artists.map((a) => a.name)).toEqual(['Nada', 'Ñandú']);
+  });
+
+  it('en un álbum de Varios artistas cada canción cuenta también para su artista', () => {
+    const catalog = makeCatalog({
+      tracks: [
+        makeTrack('s1', { albumId: 'mix', artist: 'Soda Stereo', coverId: 'c1' }),
+        makeTrack('s2', { albumId: 'mix', artist: 'Rata Blanca' }),
+        makeTrack('s3', { albumId: 'disco', artist: 'Soda Stereo' }),
+      ],
+      albums: [
+        {
+          id: 'mix',
+          title: 'Mix',
+          artist: 'Varios artistas',
+          year: null,
+          coverId: null,
+          trackIds: ['s1', 's2'],
+        },
+        {
+          id: 'disco',
+          title: 'Canción Animal',
+          artist: 'Soda Stereo',
+          year: null,
+          coverId: 'c2',
+          trackIds: ['s3'],
+        },
+      ],
+      playlists: [],
+    });
+    const artists = libraryView(catalog, new Set(['s1', 's2', 's3'])).artists;
+    expect(artists.map((a) => [a.name, a.albumIds, a.trackIds, a.coverId])).toEqual([
+      ['Rata Blanca', ['mix'], ['s2'], null],
+      ['Soda Stereo', ['mix', 'disco'], ['s1', 's3'], 'c1'],
+      ['Varios artistas', ['mix'], ['s1', 's2'], 'c1'],
+    ]);
   });
 
   it('favoritas: solo las descargadas, la última marcada primero y una vez por huella', () => {

@@ -5,6 +5,7 @@ import { Text } from '../../src/ui/Text.tsx';
 import { Button } from '../../src/ui/Button.tsx';
 import { colors } from '../../src/ui/theme.ts';
 import { useApp } from '../../src/state/AppContext.tsx';
+import { plural } from '../../src/core/text.ts';
 
 export default function Ajustes() {
   const { server, online, downloads, unpair, deleteAllDownloads } = useApp();
@@ -46,7 +47,7 @@ export default function Ajustes() {
 
       <Text style={styles.section}>Almacenamiento</Text>
       <Text>
-        {downloads.length} canciones · {formatBytes(used)}
+        {plural(downloads.length, 'canción', 'canciones')} · {formatBytes(used)}
       </Text>
       <Button
         title="Borrar todo lo descargado"

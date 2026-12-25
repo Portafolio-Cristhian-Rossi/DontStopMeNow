@@ -1,6 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import {
   PREVIEW_ARGS,
+  albumArgs,
   buildDownloadArgs,
   numberWidthFor,
   outputTemplate,
@@ -35,6 +36,17 @@ describe('receta de yt-dlp', () => {
     expect(args.slice(-2)).toEqual(['--', 'https://www.youtube.com/watch?v=abc']);
     expect(args[args.indexOf('-o') + 1]).toBe('07 - %(title)s.%(ext)s');
     expect(args).not.toContain('--embed-subs');
+  });
+
+  it('separa "Artista - Canción", limpia el ruido del título y, en una playlist, usa su nombre de álbum', () => {
+    const base = { videoUrl: 'u', destDir: 'D', tempDir: 'T', position: 1, numberWidth: 2 };
+    const args = buildDownloadArgs({ ...base, album: 'Mi: lista' });
+    expect(args[args.indexOf('--parse-metadata') + 1]).toBe(
+      'title:(?P<artist>.+?)\\s+[-–—]\\s+(?P<title>.+)',
+    );
+    expect(args.filter((a) => a === '--replace-in-metadata')).toHaveLength(2);
+    expect(args).toContain(albumArgs('Mi: lista')[1]);
+    expect(buildDownloadArgs(base).some((a) => a.includes('<<dsmn>>'))).toBe(false);
   });
 
   it('numeración de 3 dígitos y video suelto', () => {

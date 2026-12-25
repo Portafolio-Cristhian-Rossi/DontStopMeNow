@@ -2,7 +2,7 @@ import { existsSync } from 'node:fs';
 import { join } from 'node:path';
 import { beforeEach, describe, expect, it } from 'vitest';
 import { buildDownloadArgs } from '../../src/downloads/recipe.ts';
-import { createYtDlp, jsRuntimeFor, type YtDlp } from '../../src/downloads/ytdlp.ts';
+import { createYtDlp, friendlyYtDlpMessage, jsRuntimeFor, type YtDlp } from '../../src/downloads/ytdlp.ts';
 import { tmpDir } from '../helpers/fixtures.ts';
 import { fakeCalls, installFakeYtDlp } from '../helpers/ytdlp.ts';
 
@@ -160,5 +160,14 @@ describe('adaptador de yt-dlp', () => {
       output: 'Updated yt-dlp to 2026.09.01',
     });
     expect(await yt.version()).toBe('2026.09.01');
+  });
+});
+
+describe('mensajes de error de yt-dlp', () => {
+  it('los errores internos de Python se explican; los de YouTube quedan tal cual', () => {
+    expect(friendlyYtDlpMessage("'NoneType' object is not subscriptable")).toMatch(
+      /^YouTube respondió algo inesperado\. .*\(Detalle: 'NoneType' object is not subscriptable\)$/,
+    );
+    expect(friendlyYtDlpMessage('[youtube] bad: Video unavailable')).toBe('[youtube] bad: Video unavailable');
   });
 });

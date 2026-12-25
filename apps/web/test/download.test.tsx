@@ -36,6 +36,7 @@ const entry = (videoId: string, position: number, partial: Partial<AnalyzedEntry
 
 const PREVIEW: Preview = {
   kind: 'playlist',
+  isMix: false,
   ytPlaylistId: 'PL1',
   title: 'AC/DC: Hits?',
   url: 'https://www.youtube.com/playlist?list=PL1',

@@ -170,7 +170,12 @@ export function createDownloadQueue(o: {
     for (const item of job.items) {
       if (item.status !== 'pending') continue;
       // Lo que pudo cambiar mientras bajaba la anterior: apagado, cancelado, raíz quitada o desconectada.
-      if (!started || getJob(db, job.id)?.status !== 'running') return;
+      if (!started) return;
+      if (getJob(db, job.id)?.status !== 'running') {
+        // Cancelado entre una canción y la otra: lo ya bajado igual entra con su lista.
+        if (getJob(db, job.id)?.status === 'cancelled') await finish(job);
+        return;
+      }
       if (rootStatus(job.rootId) === 'offline') return pause(job.id, OFFLINE_REASON);
       try {
         mkdirSync(dest.abs, { recursive: true });
@@ -190,6 +195,7 @@ export function createDownloadQueue(o: {
           tempDir,
           position: item.position,
           numberWidth: job.numberWidth,
+          album: job.sourceId === null ? null : job.title,
         });
         const { filePath } = await ytdlp.downloadOne(
           args,
@@ -204,7 +210,11 @@ export function createDownloadQueue(o: {
         // Cancelar ya dejó la base como corresponde; apagar deja la canción "downloading" para retomarla.
         if (controller.signal.aborted) {
           // yt-dlp ya cerró: recién ahora Windows deja borrar sus archivos a medio bajar.
-          if (getJob(db, job.id)?.status === 'cancelled') removeTemp(tempDir);
+          if (getJob(db, job.id)?.status === 'cancelled') {
+            removeTemp(tempDir);
+            // Lo que se bajó antes de cancelar igual entra a la Biblioteca con su lista.
+            await finish(job);
+          }
           return;
         }
         const message = errorMessage(err);
@@ -340,7 +350,12 @@ export function createDownloadQueue(o: {
       setJobStatus(db, jobId, 'cancelled');
       // Si está bajando, los temporales se borran cuando yt-dlp termina de cerrar (ver runJob).
       if (current?.jobId === jobId) current.controller.abort();
-      else removeTemp(tempDirOf(jobId));
+      else {
+        removeTemp(tempDirOf(jobId));
+        // Pausado o entre canciones: lo ya bajado entra igual a la Biblioteca con su lista (si bajando, lo hace runJob).
+        if (job.status === 'paused')
+          finish(job).catch((err) => log(err, 'No se pudo cerrar la descarga cancelada'));
+      }
       emit(jobId);
     },
 

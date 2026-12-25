@@ -15,6 +15,7 @@ import { usePlayer } from '../../src/state/PlayerContext.tsx';
 import { Button } from '../../src/ui/Button.tsx';
 import { Text } from '../../src/ui/Text.tsx';
 import { colors, radius } from '../../src/ui/theme.ts';
+import { plural } from '../../src/core/text.ts';
 
 export default function PlaylistScreen() {
   const { id } = useLocalSearchParams<{ id: string }>();
@@ -81,7 +82,7 @@ export default function PlaylistScreen() {
               {name}
             </Text>
             <Text style={styles.details}>
-              {tracks.length} canciones · {formatDuration(total)}
+              {plural(tracks.length, 'canción', 'canciones')} · {formatDuration(total)}
             </Text>
             {tracks.length > 0 && <PlayButtons trackIds={ids} />}
             {missing > 0 && (

@@ -1,4 +1,10 @@
-import { formatDuration, sanitizeFolderName, type AnalyzedEntry, type Preview } from '@dsmn/shared';
+import {
+  MIX_DEFAULT_SELECTED,
+  formatDuration,
+  sanitizeFolderName,
+  type AnalyzedEntry,
+  type Preview,
+} from '@dsmn/shared';
 import { useQueryClient } from '@tanstack/react-query';
 import { useState } from 'react';
 import { api } from '../api/client.ts';
@@ -19,6 +25,10 @@ const TAG_LABELS: Record<string, string> = {
   'radio edit': 'radio edit',
 };
 const tagLabel = (tag: string) => TAG_LABELS[tag] ?? tag;
+
+/** Miniatura chica del video (la sirve YouTube; si no carga, queda el hueco). */
+export const thumbnailUrl = (videoId: string) =>
+  `https://i.ytimg.com/vi/${encodeURIComponent(videoId)}/mqdefault.jpg`;
 
 /** Lista de videos de un link con las marcas de duplicados, el destino y "Agregar a la cola". */
 export function PreviewTable({ preview, canEnqueue, onEnqueued }: Props) {
@@ -111,7 +121,22 @@ export function PreviewTable({ preview, canEnqueue, onEnqueued }: Props) {
           />
         </td>
         <td className="muted">{number(e.position)}</td>
-        <td>{e.title}</td>
+        <td>
+          <span className="preview-title">
+            {!e.unavailable && (
+              <img
+                className="preview-thumb"
+                src={thumbnailUrl(e.videoId)}
+                alt=""
+                loading="lazy"
+                onError={(ev) => {
+                  ev.currentTarget.style.visibility = 'hidden';
+                }}
+              />
+            )}
+            <span>{e.title}</span>
+          </span>
+        </td>
         <td className="muted">{e.channel ?? ''}</td>
         <td className="muted">{e.durationSec === null ? '—' : formatDuration(e.durationSec * 1000)}</td>
         <td>
@@ -125,19 +150,21 @@ export function PreviewTable({ preview, canEnqueue, onEnqueued }: Props) {
     ));
 
   const table = (entries: AnalyzedEntry[]) => (
-    <table className="preview-table">
-      <thead>
-        <tr>
-          <th aria-label="Elegida" />
-          <th>#</th>
-          <th>Título</th>
-          <th>Canal</th>
-          <th>Duración</th>
-          <th aria-label="Marcas" />
-        </tr>
-      </thead>
-      <tbody>{rows(entries)}</tbody>
-    </table>
+    <div className="preview-scroll">
+      <table className="preview-table">
+        <thead>
+          <tr>
+            <th aria-label="Elegida" />
+            <th>#</th>
+            <th>Título</th>
+            <th>Canal</th>
+            <th>Duración</th>
+            <th aria-label="Marcas" />
+          </tr>
+        </thead>
+        <tbody>{rows(entries)}</tbody>
+      </table>
+    </div>
   );
 
   return (
@@ -177,6 +204,12 @@ export function PreviewTable({ preview, canEnqueue, onEnqueued }: Props) {
           />
         </label>
       </div>
+      {preview.isMix && (
+        <p className="muted" role="note">
+          Es una Mix de YouTube: una radio que casi no termina. Vienen marcadas solo las primeras{' '}
+          {MIX_DEFAULT_SELECTED}; sumá las que quieras.
+        </p>
+      )}
       {fixed && <p className="muted">Se guarda en la misma carpeta que la vez anterior</p>}
       {rootId === null && <p className="error">Agregá o conectá una carpeta de música en Ajustes</p>}
 

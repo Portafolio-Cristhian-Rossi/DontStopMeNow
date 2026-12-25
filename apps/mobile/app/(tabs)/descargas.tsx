@@ -12,6 +12,7 @@ import { Button } from '../../src/ui/Button.tsx';
 import { Text } from '../../src/ui/Text.tsx';
 import { TextInput } from '../../src/ui/TextInput.tsx';
 import { colors, radius, TOUCH } from '../../src/ui/theme.ts';
+import { plural } from '../../src/core/text.ts';
 
 const MAX_FAILURES_SHOWN = 5;
 const PADDING = 16;
@@ -31,8 +32,6 @@ interface Row {
   favorites?: boolean;
   search: string;
 }
-
-const plural = (n: number, one: string, many: string) => `${n} ${n === 1 ? one : many}`;
 
 /** Favoritas como una lista más para bajar: se actualiza sola con el corazón. */
 function favoritesRow(catalog: Catalog, downloaded: Set<string>, size: (ids: string[]) => number): Row {
@@ -82,6 +81,12 @@ function buildRows(catalog: Catalog, downloaded: Set<string>): Record<Tab, Row[]
   };
 }
 
+/** Abre el detalle de un álbum o lista: sus canciones y la vista previa de 30 s. */
+function openPreview(sel: Selection) {
+  if (sel.kind !== 'album' && sel.kind !== 'playlist') return;
+  router.push({ pathname: '/previa/[kind]/[id]', params: { kind: sel.kind, id: sel.id } });
+}
+
 const EntryRow = memo(function EntryRow({
   row,
   selected,
@@ -109,7 +114,14 @@ const EntryRow = memo(function EntryRow({
           <Ionicons name="heart" size={22} color={colors.accentText} />
         </View>
       ) : (
-        <Cover coverId={row.coverId} title={row.title} size={48} />
+        <Pressable
+          onPress={() => openPreview(row.sel)}
+          hitSlop={4}
+          accessibilityRole="button"
+          accessibilityLabel={`Ver canciones y vista previa de ${row.title}`}
+        >
+          <Cover coverId={row.coverId} title={row.title} size={48} remote />
+        </Pressable>
       )}
       <View style={styles.flex}>
         <Text style={styles.rowTitle} numberOfLines={1}>
@@ -125,6 +137,17 @@ const EntryRow = memo(function EntryRow({
         </Text>
         {row.onPhone && <Ionicons name="checkmark-circle" size={16} color={colors.ok} />}
       </View>
+      {!row.favorites && (
+        <Pressable
+          onPress={() => openPreview(row.sel)}
+          style={({ pressed }) => [styles.more, pressed && styles.pressed]}
+          hitSlop={6}
+          accessibilityRole="button"
+          accessibilityLabel={`Ver canciones de ${row.title}`}
+        >
+          <Ionicons name="chevron-forward" size={20} color={colors.faint} />
+        </Pressable>
+      )}
     </Pressable>
   );
 });
@@ -547,6 +570,7 @@ const styles = StyleSheet.create({
   },
   rowTitle: { fontWeight: '600' },
   rowEnd: { alignItems: 'flex-end', gap: 4 },
+  more: { width: 32, height: TOUCH, alignItems: 'center', justifyContent: 'center' },
   size: { fontSize: 12, color: colors.textSoft },
   heart: {
     width: 48,

@@ -31,6 +31,15 @@ export interface YtDlp {
 /** Falla de yt-dlp con el motivo legible (la última línea "ERROR:"). */
 export class YtDlpError extends Error {}
 
+/** Errores internos de Python de yt-dlp: no le dicen nada a la persona. */
+const INTERNAL_ERROR = /object is not|NoneType|Traceback|KeyError|TypeError|IndexError|AttributeError/;
+
+/** Traduce un error de yt-dlp a algo que se entienda; los internos llevan el detalle técnico al final. */
+export function friendlyYtDlpMessage(message: string): string {
+  if (!INTERNAL_ERROR.test(message)) return message;
+  return `YouTube respondió algo inesperado. Probá de nuevo en un rato o actualizá yt-dlp en Ajustes. (Detalle: ${message})`;
+}
+
 const STALL_MS = 300_000;
 /**
  * Runtime de JavaScript para yt-dlp: YouTube exige resolver desafíos de JS, yt-dlp solo busca deno por defecto y sin

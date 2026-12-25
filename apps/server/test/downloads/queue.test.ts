@@ -8,7 +8,7 @@ import { getJob, listJobs, listSources, setItem, setJobStatus } from '../../src/
 import { createYtDlp, type YtDlp } from '../../src/downloads/ytdlp.ts';
 import { EventBus } from '../../src/events.ts';
 import { addRootRow, makeDb, tmpDir } from '../helpers/fixtures.ts';
-import { downloadedIds, installFakeYtDlp } from '../helpers/ytdlp.ts';
+import { downloadedIds, fakeCalls, installFakeYtDlp } from '../helpers/ytdlp.ts';
 
 let db: DatabaseSync;
 let bus: EventBus;
@@ -173,6 +173,36 @@ describe('cola de descargas', () => {
     expect(events.every((e) => e.jobId === job.id && e.total === 2)).toBe(true);
     expect(events.some((e) => e.status === 'running' && e.current?.title === 'Canción ok1')).toBe(true);
     expect(events.at(-1)).toMatchObject({ status: 'done', done: 2, failed: 0, current: null });
+  });
+
+  it('cancelar después de bajar alguna igual escanea y crea la lista de la playlist', async () => {
+    let jobId = 0;
+    wait.mockImplementationOnce(async () => {
+      q.cancel(jobId);
+    });
+    jobId = q.enqueue(req({ items: [item('ok1', 1), item('ok2', 2)] })).id;
+    await q.idle();
+    expect(downloadedIds(fake)).toEqual(['ok1']);
+    expect(getJob(db, jobId)).toMatchObject({
+      status: 'cancelled',
+      items: [{ status: 'done' }, { status: 'cancelled' }],
+    });
+    expect(scanScopes).toHaveBeenCalledWith([{ rootId, relDir: 'Fake Playlist' }]);
+    expect(listSources(db)[0]!.playlistId).not.toBeNull();
+  });
+
+  it('las canciones de una playlist llevan su nombre como álbum; un video suelto no', async () => {
+    q.enqueue(req({ title: 'Mix: 100% (Lyrics)', items: [item('ok1', 1)] }));
+    await q.idle();
+    q.enqueue(req({ kind: 'video', ytPlaylistId: null, folder: '', items: [item('ok2', null)] }));
+    await q.idle();
+    const runs = fakeCalls(fake)
+      .filter((c) => c.args.includes('-x'))
+      .map((c) => c.args);
+    expect(runs[0]).toContain(
+      '%(album|)s<<dsmn>>Mix\\: 100%% (Lyrics)<<dsmn>>Varios artistas:^<<dsmn>>(?P<album>.+)<<dsmn>>(?P<album_artist>.+)$',
+    );
+    expect(runs[1]!.some((a) => a.includes('<<dsmn>>'))).toBe(false);
   });
 
   it('cancelar mata la canción en curso y deja el resto cancelado', async () => {

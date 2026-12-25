@@ -1,5 +1,5 @@
 import { Ionicons } from '@expo/vector-icons';
-import { initials, searchKey, type Track } from '@dsmn/shared';
+import { searchKey, type Track } from '@dsmn/shared';
 import { Link, router } from 'expo-router';
 import { useCallback, useMemo, useState } from 'react';
 import { FlatList, Pressable, StyleSheet, useWindowDimensions, View } from 'react-native';
@@ -14,6 +14,7 @@ import { Button } from '../../src/ui/Button.tsx';
 import { Text } from '../../src/ui/Text.tsx';
 import { TextInput } from '../../src/ui/TextInput.tsx';
 import { colors, radius, TOUCH } from '../../src/ui/theme.ts';
+import { plural } from '../../src/core/text.ts';
 
 type Tab = 'albumes' | 'artistas' | 'canciones';
 const TABS: [Tab, string][] = [
@@ -23,15 +24,13 @@ const TABS: [Tab, string][] = [
 ];
 const GAP = 12;
 const PADDING = 16;
-
-const plural = (n: number, one: string, many: string) => `${n} ${n === 1 ? one : many}`;
+const MIN_CELL = 160;
 
 export default function Biblioteca() {
   const { catalog, downloadedIds } = useApp();
   const player = usePlayer();
   const { width } = useWindowDimensions();
   const [tab, setTab] = useState<Tab>('albumes');
-  const [artist, setArtist] = useState<string | null>(null);
   const [query, setQuery] = useState('');
   const [menu, setMenu] = useState<Track | null>(null);
   const view = useMemo(
@@ -42,8 +41,8 @@ export default function Biblioteca() {
   const q = searchKey(query.trim());
   const matches = useCallback((...texts: string[]) => !q || searchKey(texts.join(' ')).includes(q), [q]);
   const albums = useMemo(
-    () => (view?.albums ?? []).filter((a) => (!artist || a.artist === artist) && matches(a.title, a.artist)),
-    [view, artist, matches],
+    () => (view?.albums ?? []).filter((a) => matches(a.title, a.artist)),
+    [view, matches],
   );
   const songs = useMemo(
     () => (view?.tracks ?? []).filter((t) => matches(t.title, t.artist)),
@@ -66,7 +65,9 @@ export default function Biblioteca() {
     );
   }
 
-  const cell = (width - PADDING * 2 - GAP) / 2;
+  // Columnas según el ancho: 2 en un celular, más en una tablet, con portadas de al menos MIN_CELL.
+  const columns = Math.max(2, Math.floor((width - PADDING * 2 + GAP) / (MIN_CELL + GAP)));
+  const cell = (width - PADDING * 2 - GAP * (columns - 1)) / columns;
   const nothing =
     (tab === 'albumes' && albums.length === 0) ||
     (tab === 'artistas' && artists.length === 0) ||
@@ -74,7 +75,7 @@ export default function Biblioteca() {
 
   return (
     <View style={styles.screen}>
-      <ScreenHeader title={artist ?? 'Biblioteca'} />
+      <ScreenHeader title="Biblioteca" />
       <View style={styles.search}>
         <Ionicons name="search" size={18} color={colors.muted} style={styles.searchIcon} />
         <TextInput
@@ -102,7 +103,6 @@ export default function Biblioteca() {
             key={key}
             onPress={() => {
               setTab(key);
-              setArtist(null);
             }}
             accessibilityRole="tab"
             accessibilityState={{ selected: tab === key }}
@@ -112,12 +112,6 @@ export default function Biblioteca() {
           </Pressable>
         ))}
       </View>
-      {artist && (
-        <Pressable onPress={() => setArtist(null)} style={styles.filter} accessibilityRole="button">
-          <Ionicons name="close" size={16} color={colors.textSoft} />
-          <Text style={styles.filterText}>Ver todos los artistas</Text>
-        </Pressable>
-      )}
 
       {nothing ? (
         <View style={styles.empty}>
@@ -127,9 +121,9 @@ export default function Biblioteca() {
         </View>
       ) : tab === 'albumes' ? (
         <FlatList
-          key="albumes"
+          key={`albumes-${columns}`}
           data={albums}
-          numColumns={2}
+          numColumns={columns}
           keyExtractor={(a) => a.id}
           columnWrapperStyle={{ gap: GAP }}
           contentContainerStyle={styles.grid}
@@ -167,24 +161,35 @@ export default function Biblioteca() {
           renderItem={({ item }) => (
             <Pressable
               style={({ pressed }) => [styles.artist, pressed && styles.pressed]}
-              onPress={() => {
-                setArtist(item.name);
-                setTab('albumes');
-              }}
+              onPress={() => router.push({ pathname: '/artista/[name]', params: { name: item.name } })}
               accessibilityRole="button"
+              accessibilityLabel={`${item.name}, ${plural(item.trackIds.length, 'canción', 'canciones')}`}
             >
               <View style={styles.avatar}>
-                <Text font="display" style={styles.avatarText}>
-                  {initials(item.name)}
-                </Text>
+                <Cover coverId={item.coverId} title={item.name} size={48} />
               </View>
               <View style={styles.flex}>
                 <Text style={styles.strong} numberOfLines={1}>
                   {item.name}
                 </Text>
-                <Text style={styles.muted}>{plural(item.albumIds.length, 'álbum', 'álbumes')}</Text>
+                <Text style={styles.muted}>
+                  {plural(item.trackIds.length, 'canción', 'canciones')} ·{' '}
+                  {plural(item.albumIds.length, 'álbum', 'álbumes')}
+                </Text>
               </View>
-              <Ionicons name="chevron-forward" size={20} color={colors.faint} />
+              <Pressable
+                style={({ pressed }) => [styles.artistPlay, pressed && styles.pressed]}
+                onPress={() =>
+                  player.playList(item.trackIds, Math.floor(Math.random() * item.trackIds.length), {
+                    shuffle: true,
+                  })
+                }
+                hitSlop={8}
+                accessibilityRole="button"
+                accessibilityLabel={`Escuchar ${item.name} en aleatorio`}
+              >
+                <Ionicons name="shuffle" size={20} color={colors.text} />
+              </Pressable>
             </Pressable>
           )}
         />
@@ -246,15 +251,6 @@ const styles = StyleSheet.create({
   tabOn: { backgroundColor: colors.text },
   tabText: { fontWeight: '600', color: colors.textSoft },
   tabTextOn: { color: '#141414' },
-  filter: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    gap: 6,
-    alignSelf: 'flex-start',
-    minHeight: TOUCH,
-    marginHorizontal: PADDING,
-  },
-  filterText: { color: colors.textSoft, fontWeight: '500' },
   grid: { paddingHorizontal: PADDING, paddingBottom: 24, gap: 18 },
   cardTitle: { marginTop: 8, fontWeight: '600' },
   cardMeta: { fontSize: 13, color: colors.muted },
@@ -285,9 +281,17 @@ const styles = StyleSheet.create({
     width: 48,
     height: 48,
     borderRadius: 24,
+    overflow: 'hidden',
     backgroundColor: colors.surface3,
     alignItems: 'center',
     justifyContent: 'center',
   },
-  avatarText: { fontWeight: '800', fontSize: 16 },
+  artistPlay: {
+    width: TOUCH,
+    height: TOUCH,
+    borderRadius: TOUCH / 2,
+    backgroundColor: colors.surface3,
+    alignItems: 'center',
+    justifyContent: 'center',
+  },
 });

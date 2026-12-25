@@ -59,6 +59,12 @@ export interface RelocateState {
   report: RelocateReport | null;
 }
 
+/** Algo que se pide a la compu con el token del celular. */
+export interface RemoteSource {
+  uri: string;
+  headers: Record<string, string>;
+}
+
 export interface AppValue {
   server: PairedServer | null;
   /** Carpeta elegida donde se guarda la música nueva (por ejemplo en la SD); null = memoria del celular. */
@@ -80,6 +86,13 @@ export interface AppValue {
   freeBytes(): number | null;
   /** URI local de una portada, o null si no está en el celular. */
   coverUri(coverId: string | null): string | null;
+  /**
+   * La portada pedida a la compu (con el token), solo si está conectada; sirve para ver lo que todavía no se
+   * bajó. Queda en la caché de imágenes, no entre lo descargado.
+   */
+  remoteCover(coverId: string | null): RemoteSource | null;
+  /** URL de una canción en la compu para escucharla sin bajarla (vista previa); null sin conexión. */
+  remoteTrack(trackId: string): RemoteSource | null;
   pair(server: PairedServer): Promise<void>;
   unpair(): Promise<void>;
   toggle(sel: Selection): void;
@@ -316,6 +329,22 @@ export function AppProvider({ children }: { children: ReactNode }) {
         if (!coverId) return null;
         const path = coverPath(files, coverId);
         return files.exists(path) ? path : null;
+      },
+      remoteCover: (coverId) => {
+        const server = local.server;
+        if (!coverId || !server || online !== true) return null;
+        return {
+          uri: `${server.url}/api/covers/${encodeURIComponent(coverId)}`,
+          headers: { Authorization: `Bearer ${server.token}` },
+        };
+      },
+      remoteTrack: (trackId) => {
+        const server = local.server;
+        if (!server || online !== true) return null;
+        return {
+          uri: `${server.url}/api/tracks/${encodeURIComponent(trackId)}/file`,
+          headers: { Authorization: `Bearer ${server.token}` },
+        };
       },
       async pair(server) {
         await stopAndWait();

@@ -1,4 +1,5 @@
 import {
+  VARIOUS_ARTISTS,
   resolveSelection,
   type Album,
   type Catalog,
@@ -10,9 +11,17 @@ import {
 /** Id de la lista especial Favoritas en la app (no choca con los de las listas, que son UUID). */
 export const FAVORITES_ID = 'favoritas';
 
+/** Un artista con todo lo suyo que está descargado, en orden de álbum. */
+export interface ArtistEntry {
+  name: string;
+  albumIds: string[];
+  trackIds: string[];
+  coverId: string | null;
+}
+
 export interface LibraryView {
   albums: Album[];
-  artists: { name: string; albumIds: string[] }[];
+  artists: ArtistEntry[];
   playlists: Playlist[];
   tracks: Track[];
   /** Favoritas descargadas, la última marcada primero (una vez por huella aunque haya copias). */
@@ -29,13 +38,8 @@ export function libraryView(catalog: Catalog, downloadedIds: Set<string>): Libra
     .map((p) => ({ ...p, trackIds: keep(p.trackIds) }))
     .filter((p) => p.trackIds.length > 0);
 
-  const byArtist = new Map<string, string[]>();
-  for (const a of albums) byArtist.set(a.artist, [...(byArtist.get(a.artist) ?? []), a.id]);
-  const artists = [...byArtist]
-    .map(([name, albumIds]) => ({ name, albumIds }))
-    .sort((a, b) => a.name.localeCompare(b.name, 'es'));
-
   const tracks = catalog.tracks.filter((t) => downloadedIds.has(t.id));
+  const artists = buildArtists(albums, tracks);
   const seen = new Set<string>();
   const favorites = tracks
     .filter((t) => t.favoritedAt)
@@ -43,6 +47,33 @@ export function libraryView(catalog: Catalog, downloadedIds: Set<string>): Libra
     .filter((t) => !seen.has(t.fingerprint) && seen.add(t.fingerprint));
 
   return { albums, artists, playlists, tracks, favorites };
+}
+
+/**
+ * Cada canción cuenta para el artista de su álbum; en los álbumes de "Varios artistas" (playlists bajadas de
+ * YouTube) cuenta además para su propio artista, así se puede escuchar a cada uno por separado.
+ */
+function buildArtists(albums: Album[], tracks: Track[]): ArtistEntry[] {
+  const byId = new Map(tracks.map((t) => [t.id, t]));
+  const entries = new Map<string, ArtistEntry>();
+  const entry = (name: string) => {
+    let e = entries.get(name);
+    if (!e) entries.set(name, (e = { name, albumIds: [], trackIds: [], coverId: null }));
+    return e;
+  };
+  const add = (e: ArtistEntry, album: Album, trackId: string) => {
+    if (!e.albumIds.includes(album.id)) e.albumIds.push(album.id);
+    if (!e.trackIds.includes(trackId)) e.trackIds.push(trackId);
+    e.coverId ??= album.coverId ?? byId.get(trackId)?.coverId ?? null;
+  };
+  for (const album of albums) {
+    for (const id of album.trackIds) {
+      add(entry(album.artist), album, id);
+      const own = byId.get(id)?.artist;
+      if (album.artist === VARIOUS_ARTISTS && own && own !== album.artist) add(entry(own), album, id);
+    }
+  }
+  return [...entries.values()].sort((a, b) => a.name.localeCompare(b.name, 'es'));
 }
 
 /** Función que suma tamaños de canciones; arma el índice una sola vez por catálogo. */
