@@ -4,6 +4,7 @@ import {
   AddTracksRequestSchema,
   DeviceCreatePlaylistRequestSchema,
   PairRequestSchema,
+  PlayRequestSchema,
   RenamePlaylistRequestSchema,
   type AudioFormat,
   type PairResponse,
@@ -12,6 +13,7 @@ import type { FastifyInstance } from 'fastify';
 import { getRevision } from '../db/meta.ts';
 import { buildCatalog } from '../library/catalog.ts';
 import { setFavorite } from '../library/favorites.ts';
+import { recordPlay } from '../library/plays.ts';
 import {
   addTracksToPlaylist,
   createDevicePlaylist,
@@ -120,6 +122,13 @@ export function deviceRoutes(app: FastifyInstance, deps: AppDeps): void {
 
   // Favoritas y listas desde el celular. Todas son idempotentes: el celular puede reintentar lo que mandó sin
   // conexión sin duplicar nada.
+  app.post('/api/plays', device, async (req, reply) => {
+    const header = req.headers.authorization ?? '';
+    const found = header.startsWith('Bearer ') ? pairing.verifyToken(header.slice(7)) : null;
+    recordPlay(db, parseBody(PlayRequestSchema, req.body), found ? `device:${found.id}` : 'device');
+    return reply.status(204).send();
+  });
+
   app.put<IdParams>('/api/favorites/:id', device, async (req, reply) => {
     setFavorite(db, bus, req.params.id, true);
     return reply.status(204).send();

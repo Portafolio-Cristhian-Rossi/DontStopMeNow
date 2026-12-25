@@ -87,6 +87,15 @@ export const LibraryEditsFileSchema = z.object({
 });
 export type LibraryEditsFile = z.infer<typeof LibraryEditsFileSchema>;
 
+/** Una escucha: el `id` lo genera quien la manda, así reenviarla no la duplica. */
+export const PlayRequestSchema = z.object({
+  id: z.string().min(1).max(64),
+  trackId: z.string(),
+  playedAt: z.number().int(),
+  msPlayed: z.number().int().min(0),
+});
+export type PlayRequest = z.infer<typeof PlayRequestSchema>;
+
 export const CatalogSchema = z.object({
   serverId: z.string(),
   revision: z.number().int(),

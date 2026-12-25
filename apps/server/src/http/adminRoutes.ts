@@ -3,6 +3,7 @@ import {
   CreatePlaylistRequestSchema,
   EditTracksRequestSchema,
   LibraryEditsFileSchema,
+  PlayRequestSchema,
   SetAliasRequestSchema,
   type LibraryEditsFile,
   QrPayloadSchema,
@@ -16,6 +17,7 @@ import { getRevision } from '../db/meta.ts';
 import type { BusEvents } from '../events.ts';
 import { editTracks, exportEdits, importEdits, removeAlias, setAlias } from '../library/edits.ts';
 import { setFavorite } from '../library/favorites.ts';
+import { recordPlay } from '../library/plays.ts';
 import { createPlaylist, deletePlaylist, updatePlaylist } from '../library/playlists.ts';
 import { addRoot, browse, listFolders, listPlaces, listRoots, removeRoot } from '../library/roots.ts';
 import type { AppDeps } from './app.ts';
@@ -102,6 +104,11 @@ export function adminRoutes(app: FastifyInstance, deps: AppDeps): void {
 
   app.post('/api/admin/library-edits', admin, async (req, reply) => {
     importEdits(db, bus, parseBody(LibraryEditsFileSchema, req.body));
+    return reply.status(204).send();
+  });
+
+  app.post('/api/admin/plays', admin, async (req, reply) => {
+    recordPlay(db, parseBody(PlayRequestSchema, req.body), 'web');
     return reply.status(204).send();
   });
 

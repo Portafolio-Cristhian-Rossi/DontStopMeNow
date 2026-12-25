@@ -121,4 +121,24 @@ describe('rutas de dispositivo', () => {
     expect(r.headers['cache-control']).toBe('public, max-age=31536000, immutable');
     expect((await app.inject({ url: '/api/covers/nope' })).statusCode).toBe(404);
   });
+  it('escuchas: repetir el mismo envío no duplica y una canción inexistente da 404', async () => {
+    const { app, deps, track } = await appWithTrack();
+    const play = { id: 'p1', trackId: track.id, playedAt: 1000, msPlayed: 31000 };
+    for (let i = 0; i < 2; i++) {
+      const r = await app.inject({ method: 'POST', url: '/api/plays', payload: play });
+      expect(r.statusCode).toBe(204);
+    }
+    expect(deps.db.prepare('SELECT id, fingerprint, played_at, ms_played FROM plays').all()).toEqual([
+      { id: 'p1', fingerprint: track.fingerprint, played_at: 1000, ms_played: 31000 },
+    ]);
+    const missing = await app.inject({
+      method: 'POST',
+      url: '/api/plays',
+      payload: { ...play, id: 'p2', trackId: 'nada' },
+    });
+    expect(missing.statusCode).toBe(404);
+    const web = await app.inject({ method: 'POST', url: '/api/admin/plays', payload: { ...play, id: 'p3' } });
+    expect(web.statusCode).toBe(204);
+    expect(deps.db.prepare("SELECT source FROM plays WHERE id = 'p3'").get()).toEqual({ source: 'web' });
+  });
 });

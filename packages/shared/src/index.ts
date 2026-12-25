@@ -9,3 +9,4 @@ export * from './format.ts';
 export * from './search.ts';
 export * from './queue.ts';
 export * from './covers.ts';
+export * from './plays.ts';
