@@ -81,7 +81,7 @@ describe('parseSongTitle', () => {
 });
 
 describe('versiones en una playlist real', () => {
-  it('agrupa las versiones de la misma canción sin desmarcar ninguna', () => {
+  it('agrupa las versiones de la misma canción y desmarca solo las conocidas', () => {
     const titles = [
       "Persona 3 OST - When The Moon's Reaching Out Stars",
       'Persona 3 OST - Joy',
@@ -104,7 +104,9 @@ describe('versiones en una playlist real', () => {
     expect(group(7)).toBe(group(2));
     expect(group(4)).toBe(group(3));
     expect(group(8)).toBeNull();
-    expect(r.every((x) => x.selected && x.duplicateOf === null)).toBe(true);
+    expect(r.every((x) => x.duplicateOf === null)).toBe(true);
+    // "Instrumental ver Extended" es una versión conocida; "-Reload-" o "P3R ver." son variantes con texto propio.
+    expect(r.map((x) => x.selected)).toEqual([true, true, true, true, false, true, true, true, true]);
   });
 
   it('dos canciones distintas del mismo juego no se agrupan ni se marcan repetidas', () => {
@@ -123,6 +125,25 @@ describe('versiones en una playlist real', () => {
 });
 
 describe('analyzeEntries', () => {
+  it('trae los créditos y desmarca un remix de otro', () => {
+    const [r] = analyzeEntries(
+      [e('a', 'Soda Stereo - Persiana Americana (DJ Kolo Remix)', 'Remixes Club')],
+      [],
+    );
+    expect(r).toMatchObject({ selected: false, official: false });
+    expect(r!.credits[1]).toEqual({ name: 'DJ Kolo', role: 'remixer' });
+  });
+
+  it('la versión del canal del artista viene marcada y como oficial', () => {
+    const [r] = analyzeEntries([e('a', 'Soda Stereo - Persiana Americana', 'Soda Stereo')], []);
+    expect(r).toMatchObject({ selected: true, official: true });
+  });
+
+  it('una variante con texto propio no desmarca', () => {
+    const [r] = analyzeEntries([e('a', 'Atlus - Ballad - p3r ver')], []);
+    expect(r!.selected).toBe(true);
+  });
+
   it('marca repetidas dentro del link (aunque las suba un fan) y deja la primera', () => {
     const r = analyzeEntries(
       [
@@ -152,11 +173,11 @@ describe('analyzeEntries', () => {
     expect(r[1]!.duplicateOf).toBeNull();
   });
 
-  it('agrupa versiones sin desmarcarlas', () => {
+  it('agrupa versiones y desmarca la que tiene marca de versión', () => {
     const r = analyzeEntries([e('a', 'Atlus - Wake Up'), e('b', 'Atlus - Wake Up (Live)')], []);
     expect(r.map((x) => [x.versionGroup, x.selected])).toEqual([
       ['wake up', true],
-      ['wake up', true],
+      ['wake up', false],
     ]);
     expect(r[1]!.versionTags).toEqual(['live']);
   });

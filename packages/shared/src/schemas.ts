@@ -262,6 +262,10 @@ export const AnalyzedEntrySchema = PreviewEntrySchema.extend({
   versionTags: z.array(z.string()),
   alreadyDownloaded: z.boolean(),
   selected: z.boolean(),
+  /** Créditos detectados en el título (Task de créditos); los servidores viejos no los mandan. */
+  credits: z.array(CreditSchema).default([]),
+  /** Canal "- Topic", VEVO o del propio artista. */
+  official: z.boolean().default(false),
 });
 export type AnalyzedEntry = z.infer<typeof AnalyzedEntrySchema>;
 
@@ -297,7 +301,16 @@ export const EnqueueRequestSchema = z.object({
   rootId: z.number().int(),
   folder: z.string(),
   items: z
-    .array(z.object({ videoId: z.string(), position: z.number().int().nullable(), title: z.string() }))
+    .array(
+      z.object({
+        videoId: z.string(),
+        position: z.number().int().nullable(),
+        title: z.string(),
+        /** Créditos elegidos en la vista previa; se guardan para la canción al terminar. */
+        credits: z.array(CreditSchema).optional(),
+        versionTags: z.array(z.string()).optional(),
+      }),
+    )
     .min(1),
 });
 export type EnqueueRequest = z.infer<typeof EnqueueRequestSchema>;

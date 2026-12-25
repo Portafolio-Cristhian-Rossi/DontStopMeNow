@@ -75,6 +75,8 @@ const CHECK: Preview = {
       versionTags: [],
       alreadyDownloaded: false,
       selected: true,
+      credits: [],
+      official: false,
     },
   ],
 };

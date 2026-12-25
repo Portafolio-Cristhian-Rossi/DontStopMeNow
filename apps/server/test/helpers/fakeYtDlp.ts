@@ -62,18 +62,21 @@ if (args.includes('--version')) {
         id: list,
         title: 'Fake Playlist',
         // "gone" imita lo que devuelve YouTube hoy para un video no disponible: sin título ni duración.
-        entries: [
-          entry('ok1'),
-          priv,
-          entry('ok2'),
-          {
-            _type: 'url',
-            id: 'gone',
-            url: 'https://www.youtube.com/watch?v=gone',
-            title: null,
-            duration: null,
-          },
-        ],
+        entries:
+          list === 'PLversiones'
+            ? [entry('ok1'), { ...entry('ok3'), title: 'Soda Stereo - Persiana Americana (DJ Kolo Remix)' }]
+            : [
+                entry('ok1'),
+                priv,
+                entry('ok2'),
+                {
+                  _type: 'url',
+                  id: 'gone',
+                  url: 'https://www.youtube.com/watch?v=gone',
+                  title: null,
+                  duration: null,
+                },
+              ],
       }),
     );
   } else {

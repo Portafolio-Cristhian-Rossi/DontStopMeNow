@@ -31,6 +31,8 @@ const entry = (videoId: string, position: number, partial: Partial<AnalyzedEntry
   versionTags: [],
   alreadyDownloaded: false,
   selected: true,
+  credits: [],
+  official: false,
   ...partial,
 });
 

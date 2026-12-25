@@ -1,3 +1,4 @@
+import { detectCredits } from './credits.ts';
 import { normalizeKey } from './normalize.ts';
 import type { AnalyzedEntry, PreviewEntry } from './schemas.ts';
 
@@ -165,14 +166,19 @@ export function analyzeEntries(
       if ((tagSetsByBase.get(p.base)?.size ?? 0) > 1) versionGroup = p.base;
     }
     const alreadyDownloaded = downloaded.has(entry.videoId);
+    const { credits, official } = detectCredits(entry.title, entry.channel, entry.artists);
+    // Las versiones de otros (remix, cover, sped up…) vienen desmarcadas; las variantes con texto propio, no.
+    const otherVersion = p.tags.some((t) => KNOWN_VERSION_TAGS.includes(t));
     return {
       ...entry,
+      credits,
+      official,
       duplicateOf,
       inLibrary,
       versionGroup,
       versionTags: p.tags,
       alreadyDownloaded,
-      selected: !entry.unavailable && !duplicateOf && !inLibrary && !alreadyDownloaded,
+      selected: !entry.unavailable && !duplicateOf && !inLibrary && !alreadyDownloaded && !otherVersion,
     };
   });
 }

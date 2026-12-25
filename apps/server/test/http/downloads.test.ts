@@ -70,6 +70,25 @@ describe('rutas de descargas', () => {
     expect(r.json().entries[2]).toMatchObject({ videoId: 'ok2', inLibrary: 't1' });
   });
 
+  it('preview desmarca un remix y trae sus créditos', async () => {
+    const { app } = await setup();
+    const r = await app.inject({
+      method: 'POST',
+      url: '/api/admin/downloads/preview',
+      payload: { url: 'https://www.youtube.com/playlist?list=PLversiones' },
+    });
+    expect(r.statusCode).toBe(200);
+    expect(r.json().entries[1]).toMatchObject({
+      videoId: 'ok3',
+      selected: false,
+      versionTags: ['remix'],
+      credits: [
+        { name: 'Soda Stereo', role: 'main' },
+        { name: 'DJ Kolo', role: 'remixer' },
+      ],
+    });
+  });
+
   it('preview: link no http → 400 sin ejecutar yt-dlp; ERROR de yt-dlp → 400 con el mensaje', async () => {
     const { app, fake } = await setup();
     const before = fakeCalls(fake!).length;
