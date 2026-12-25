@@ -4,6 +4,7 @@ import type { DatabaseSync } from 'node:sqlite';
 import { sanitizeFolderName, type DownloadEvent, type DownloadJob, type EnqueueRequest } from '@dsmn/shared';
 import type { EventBus } from '../events.ts';
 import { HttpError } from '../http/errors.ts';
+import { saveDownloadCredits } from '../library/edits.ts';
 import { resolveRelDir } from '../library/paths.ts';
 import { createPlaylist } from '../library/playlists.ts';
 import type { Scanner } from '../scan/scanner.ts';
@@ -11,6 +12,7 @@ import { buildDownloadArgs, numberWidthFor } from './recipe.ts';
 import {
   createSource,
   deleteJob,
+  downloadedCredits,
   findSourceByPlaylistId,
   getJob,
   getSource,
@@ -132,6 +134,14 @@ export function createDownloadQueue(o: {
       await o.scanner.scanScopes([{ rootId: job.rootId, relDir: job.folder }]);
     } catch (err) {
       log(err, 'No se pudo escanear lo descargado');
+    }
+    const base = rootPath(job.rootId);
+    if (base !== undefined) {
+      try {
+        saveDownloadCredits(db, bus, { id: job.rootId, path: base }, downloadedCredits(db, job.id));
+      } catch (err) {
+        log(err, 'No se pudieron guardar los créditos de lo descargado');
+      }
     }
     const source = job.sourceId === null ? undefined : getSource(db, job.sourceId);
     if (source && !source.playlistId) {

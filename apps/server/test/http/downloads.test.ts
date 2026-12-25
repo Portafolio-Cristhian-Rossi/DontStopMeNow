@@ -89,6 +89,35 @@ describe('rutas de descargas', () => {
     });
   });
 
+  it('buscar en YouTube trae primero lo oficial y rechaza la búsqueda vacía', async () => {
+    const { app } = await setup();
+    const r = await app.inject({
+      method: 'POST',
+      url: '/api/admin/downloads/search',
+      payload: { query: 'persiana' },
+    });
+    expect(r.statusCode).toBe(200);
+    expect(r.json()).toMatchObject({ kind: 'video', ytPlaylistId: null, title: 'Búsqueda: persiana' });
+    expect(
+      r
+        .json()
+        .entries.map((e: { videoId: string; official: boolean; selected: boolean }) => [
+          e.videoId,
+          e.official,
+          e.selected,
+        ]),
+    ).toEqual([
+      ['ok5', true, true],
+      ['ok4', false, false],
+    ]);
+    const empty = await app.inject({
+      method: 'POST',
+      url: '/api/admin/downloads/search',
+      payload: { query: ' ' },
+    });
+    expect(empty.statusCode).toBe(400);
+  });
+
   it('preview: link no http → 400 sin ejecutar yt-dlp; ERROR de yt-dlp → 400 con el mensaje', async () => {
     const { app, fake } = await setup();
     const before = fakeCalls(fake!).length;

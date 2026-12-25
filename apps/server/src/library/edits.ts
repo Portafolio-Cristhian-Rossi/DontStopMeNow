@@ -1,5 +1,6 @@
+import path from 'node:path';
 import type { DatabaseSync } from 'node:sqlite';
-import { normalizeKey, type EditTracksRequest, type LibraryEditsFile } from '@dsmn/shared';
+import { normalizeKey, type Credit, type EditTracksRequest, type LibraryEditsFile } from '@dsmn/shared';
 import type { EventBus } from '../events.ts';
 import { HttpError } from '../http/errors.ts';
 import { refreshAlbums } from '../scan/reconcile.ts';
@@ -200,6 +201,49 @@ export function importEdits(db: DatabaseSync, bus: EventBus, file: LibraryEditsF
     for (const a of file.aliases) {
       if (normalizeKey(a.alias) !== normalizeKey(a.artist))
         alias.run(normalizeKey(a.alias), a.alias, a.artist);
+    }
+  });
+}
+
+/** Ruta comparable: absoluta y, en Windows, sin distinguir mayúsculas. */
+const pathKey = (p: string) => {
+  const abs = path.resolve(p);
+  return process.platform === 'win32' ? abs.toLowerCase() : abs;
+};
+
+/**
+ * Créditos y marcas elegidos en la vista previa de una descarga, para las canciones ya escaneadas. Los arreglos que
+ * la canción ya tenía (hechos a mano o de una descarga anterior) ganan: solo se completa lo que falta.
+ */
+export function saveDownloadCredits(
+  db: DatabaseSync,
+  bus: EventBus,
+  root: { id: number; path: string },
+  items: { filePath: string; credits: Credit[] | null; versionTags: string[] | null }[],
+): void {
+  if (items.length === 0) return;
+  const byPath = new Map(
+    (
+      db.prepare('SELECT fingerprint, rel_path FROM tracks WHERE root_id = ?').all(root.id) as {
+        fingerprint: string;
+        rel_path: string;
+      }[]
+    ).map((t) => [pathKey(path.join(root.path, t.rel_path)), t.fingerprint]),
+  );
+  const hasCredits = db.prepare('SELECT 1 FROM track_credits WHERE fingerprint = ? LIMIT 1');
+  const hasVersion = db.prepare('SELECT 1 FROM track_version WHERE fingerprint = ?');
+  const pending = items
+    .map((item) => ({ ...item, fingerprint: byPath.get(pathKey(item.filePath)) }))
+    .filter((item): item is typeof item & { fingerprint: string } => item.fingerprint !== undefined);
+  if (pending.length === 0) return;
+
+  applyArrangement(db, bus, () => {
+    for (const item of pending) {
+      if (item.credits?.some((c) => c.role === 'main') && !hasCredits.get(item.fingerprint)) {
+        saveCredits(db, item.fingerprint, item.credits);
+      }
+      if (item.versionTags && !hasVersion.get(item.fingerprint))
+        saveVersion(db, item.fingerprint, item.versionTags);
     }
   });
 }

@@ -1,5 +1,5 @@
 import { existsSync, mkdirSync, readdirSync, writeFileSync } from 'node:fs';
-import { join } from 'node:path';
+import { join, relative } from 'node:path';
 import type { DatabaseSync } from 'node:sqlite';
 import type { DownloadEvent, EnqueueRequest } from '@dsmn/shared';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
@@ -402,5 +402,68 @@ describe('cola de descargas', () => {
     q.enqueue(req({ playlistSize: 120, items: [item('ok1', 7)] }));
     await q.idle();
     expect(readdirSync(join(root, 'Fake Playlist'))).toEqual(['007 - Canción ok1.mp3']);
+  });
+  describe('créditos elegidos en la vista previa', () => {
+    /** Escaneo falso: registra cada archivo bajado como canción, con la huella "fp-<video>". */
+    const fakeScan = () =>
+      vi.fn(async () => {
+        const rows = db
+          .prepare("SELECT video_id, file_path FROM yt_items WHERE status = 'done' AND file_path IS NOT NULL")
+          .all() as { video_id: string; file_path: string }[];
+        for (const r of rows) {
+          db.prepare(
+            `INSERT OR IGNORE INTO tracks (id, root_id, rel_path, size, mtime, fingerprint, title, artist, album, duration_ms, format, album_id, updated_at)
+             VALUES (?, ?, ?, 1, 0, ?, 'Canción', 'Canal', 'Álbum', 0, 'mp3', 'x', 0)`,
+          ).run(`t-${r.video_id}`, rootId, relative(root, r.file_path), `fp-${r.video_id}`);
+        }
+        return { added: rows.length, updated: 0, removed: 0, moved: 0, issues: 0 };
+      });
+    const credits = [
+      { name: 'Fulana', role: 'main' as const },
+      { name: 'Soda Stereo', role: 'original' as const },
+    ];
+    const creditsOf = (fp: string) =>
+      db
+        .prepare('SELECT name, role FROM track_credits WHERE fingerprint = ? ORDER BY position')
+        .all(fp)
+        .map((r) => ({ ...r }));
+
+    it('al terminar guarda créditos y marcas para la canción bajada', async () => {
+      await q.stop();
+      q = makeQueue({ scanner: { scanScopes: fakeScan() } });
+      q.start();
+      q.enqueue(req({ items: [{ ...item('ok1', 1), credits, versionTags: ['cover'] }] }));
+      await q.idle();
+      expect(creditsOf('fp-ok1')).toEqual(credits);
+      expect(db.prepare('SELECT tags FROM track_version WHERE fingerprint = ?').get('fp-ok1')).toEqual({
+        tags: '["cover"]',
+      });
+    });
+
+    it('no pisa los créditos que la canción ya tenía', async () => {
+      db.prepare(
+        "INSERT INTO track_credits (fingerprint, position, name, role) VALUES ('fp-ok1', 0, 'Mía', 'main')",
+      ).run();
+      await q.stop();
+      q = makeQueue({ scanner: { scanScopes: fakeScan() } });
+      q.start();
+      q.enqueue(req({ items: [{ ...item('ok1', 1), credits }] }));
+      await q.idle();
+      expect(creditsOf('fp-ok1')).toEqual([{ name: 'Mía', role: 'main' }]);
+    });
+  });
+
+  it('un video suelto con varios ítems (búsqueda) los baja todos', async () => {
+    q.enqueue(
+      req({
+        kind: 'video',
+        ytPlaylistId: null,
+        folder: '',
+        playlistSize: 2,
+        items: [item('ok4', null), item('ok5', null)],
+      }),
+    );
+    await q.idle();
+    expect(downloadedIds(fake)).toEqual(['ok4', 'ok5']);
   });
 });

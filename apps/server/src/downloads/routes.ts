@@ -3,6 +3,7 @@ import {
   isMixPlaylistId,
   EnqueueRequestSchema,
   PreviewRequestSchema,
+  SearchRequestSchema,
   SetYtDlpPathRequestSchema,
   analyzeEntries,
   type Preview,
@@ -74,6 +75,36 @@ export function downloadRoutes(app: FastifyInstance, deps: AppDeps, downloads: D
     };
   }
 
+  /** Cuántos resultados trae una búsqueda en YouTube. */
+  const SEARCH_LIMIT = 20;
+
+  /** Busca en YouTube y analiza los resultados como una vista previa; los oficiales primero. */
+  async function search(query: string): Promise<Preview> {
+    const ytdlp = configured();
+    let raw;
+    try {
+      raw = await ytdlp.search(query, SEARCH_LIMIT);
+    } catch (err) {
+      if (err instanceof YtDlpError)
+        throw new HttpError(400, 'bad_request', friendlyYtDlpMessage(err.message));
+      throw err;
+    }
+    const analyzed = analyzeEntries(raw.entries, libraryTracks(db));
+    // sort es estable: dentro de cada grupo queda el orden de YouTube.
+    const entries = [...analyzed].sort((a, b) => Number(b.official) - Number(a.official));
+    return {
+      kind: 'video',
+      ytPlaylistId: null,
+      title: raw.title,
+      url: raw.url,
+      playlistSize: entries.length,
+      sourceId: null,
+      destination: null,
+      isMix: false,
+      entries,
+    };
+  }
+
   function existingSource(id: string) {
     const source = getSource(db, intParam(id, 'id'));
     if (!source) throw new HttpError(404, 'not_found', 'Playlist inexistente');
@@ -98,6 +129,10 @@ export function downloadRoutes(app: FastifyInstance, deps: AppDeps, downloads: D
 
   app.post('/api/admin/downloads/preview', admin, (req) =>
     preview(parseBody(PreviewRequestSchema, req.body).url.trim()),
+  );
+
+  app.post('/api/admin/downloads/search', admin, (req) =>
+    search(parseBody(SearchRequestSchema, req.body).query),
   );
 
   app.get('/api/admin/downloads/jobs', admin, async () => listJobs(db));

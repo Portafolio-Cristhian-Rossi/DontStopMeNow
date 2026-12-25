@@ -46,6 +46,20 @@ if (args.includes('--version')) {
   console.log('Updated yt-dlp to 2026.09.01');
 } else if (args.includes('--flat-playlist')) {
   if (url.includes('bad')) fail('[youtube] bad: Video unavailable');
+  if (url.startsWith('ytsearch')) {
+    console.log(
+      JSON.stringify({
+        _type: 'playlist',
+        id: url,
+        title: url,
+        entries: [
+          { ...entry('ok4'), title: 'Persiana Americana (sped up)', channel: '7clouds Rock' },
+          { ...entry('ok5'), title: 'Soda Stereo - Persiana Americana', channel: 'Soda Stereo' },
+        ],
+      }),
+    );
+    process.exit(0);
+  }
   const list = /[?&]list=([^&]+)/.exec(url)?.[1];
   if (list) {
     const priv = {

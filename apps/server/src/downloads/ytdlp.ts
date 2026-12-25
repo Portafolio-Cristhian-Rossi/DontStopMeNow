@@ -20,6 +20,8 @@ export interface YtDlp {
   version(): Promise<string>;
   update(): Promise<{ version: string; output: string }>;
   preview(url: string): Promise<YtDlpPreview>;
+  /** Busca en YouTube sin bajar nada: los primeros `limit` videos para `query`. */
+  search(query: string, limit: number): Promise<YtDlpPreview>;
   /** `filePath` es null si yt-dlp terminó bien sin informar el archivo (ya existía). */
   downloadOne(
     args: string[],
@@ -175,6 +177,19 @@ export function createYtDlp(o: {
         title: data.title ?? data.id,
         url,
         entries: [toEntry(data, null)],
+      };
+    },
+
+    async search(query, limit) {
+      const data = JSON.parse(
+        await run([...JS_RUNTIME, ...PREVIEW_ARGS, '--', `ytsearch${limit}:${query}`]),
+      ) as RawInfo;
+      return {
+        kind: 'video',
+        ytPlaylistId: null,
+        title: `Búsqueda: ${query}`,
+        url: `https://www.youtube.com/results?search_query=${encodeURIComponent(query)}`,
+        entries: (data.entries ?? []).map((e) => toEntry(e, null)),
       };
     },
 

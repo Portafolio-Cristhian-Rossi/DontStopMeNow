@@ -278,6 +278,9 @@ export const PreviewRequestSchema = z.object({
 });
 export type PreviewRequest = z.infer<typeof PreviewRequestSchema>;
 
+export const SearchRequestSchema = z.object({ query: z.string().trim().min(1).max(200) });
+export type SearchRequest = z.infer<typeof SearchRequestSchema>;
+
 export const PreviewEntrySchema = z.object({
   videoId: z.string(),
   url: z.string(),

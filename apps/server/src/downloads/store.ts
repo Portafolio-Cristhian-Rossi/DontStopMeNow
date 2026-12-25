@@ -1,5 +1,5 @@
 import type { DatabaseSync } from 'node:sqlite';
-import type { DownloadItem, DownloadJob, DownloadJobStatus, YtSource } from '@dsmn/shared';
+import type { Credit, DownloadItem, DownloadJob, DownloadJobStatus, YtSource } from '@dsmn/shared';
 
 /** Cuántos trabajos terminados se muestran en la cola. */
 const FINISHED_SHOWN = 20;
@@ -157,7 +157,13 @@ export function insertJob(
     rootId: number;
     folder: string;
     numberWidth: number;
-    items: { videoId: string; position: number | null; title: string }[];
+    items: {
+      videoId: string;
+      position: number | null;
+      title: string;
+      credits?: Credit[];
+      versionTags?: string[];
+    }[];
   },
 ): StoredJob {
   const r = db
@@ -168,9 +174,13 @@ export function insertJob(
     .run(j.sourceId, j.url, j.title, j.rootId, j.folder, j.numberWidth, Date.now());
   const id = Number(r.lastInsertRowid);
   const insert = db.prepare(
-    "INSERT OR IGNORE INTO yt_items (job_id, video_id, position, title, status) VALUES (?, ?, ?, ?, 'pending')",
+    `INSERT OR IGNORE INTO yt_items (job_id, video_id, position, title, status, credits, version_tags)
+     VALUES (?, ?, ?, ?, 'pending', ?, ?)`,
   );
-  for (const item of j.items) insert.run(id, item.videoId, item.position, item.title);
+  const json = (value: unknown[] | undefined) => (value?.length ? JSON.stringify(value) : null);
+  for (const item of j.items) {
+    insert.run(id, item.videoId, item.position, item.title, json(item.credits), json(item.versionTags));
+  }
   return getJob(db, id)!;
 }
 
@@ -265,4 +275,23 @@ export function libraryTracks(db: DatabaseSync): { id: string; title: string; ar
 export function resetInterrupted(db: DatabaseSync): void {
   db.exec("UPDATE yt_jobs SET status = 'pending' WHERE status = 'running'");
   db.exec("UPDATE yt_items SET status = 'pending' WHERE status = 'downloading'");
+}
+
+/** Canciones bajadas de un trabajo que traen créditos o marcas elegidos en la vista previa. */
+export function downloadedCredits(
+  db: DatabaseSync,
+  jobId: number,
+): { filePath: string; credits: Credit[] | null; versionTags: string[] | null }[] {
+  const rows = db
+    .prepare(
+      `SELECT file_path, credits, version_tags FROM yt_items
+       WHERE job_id = ? AND status = 'done' AND file_path IS NOT NULL
+         AND (credits IS NOT NULL OR version_tags IS NOT NULL)`,
+    )
+    .all(jobId) as { file_path: string; credits: string | null; version_tags: string | null }[];
+  return rows.map((r) => ({
+    filePath: r.file_path,
+    credits: r.credits === null ? null : (JSON.parse(r.credits) as Credit[]),
+    versionTags: r.version_tags === null ? null : (JSON.parse(r.version_tags) as string[]),
+  }));
 }
