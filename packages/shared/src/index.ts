@@ -1,3 +1,4 @@
+export * from './artists.ts';
 export * from './constants.ts';
 export * from './credits.ts';
 export * from './dedupe.ts';
