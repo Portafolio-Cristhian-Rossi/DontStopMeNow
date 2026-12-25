@@ -53,6 +53,40 @@ export const PlaylistSchema = z.object({
 });
 export type Playlist = z.infer<typeof PlaylistSchema>;
 
+const editText = z.string().trim().min(1).max(500);
+
+/** Corregir datos de una o varias canciones; solo cambia lo que viene. `title` solo con una canción. */
+export const EditTracksRequestSchema = z.object({
+  trackIds: z.array(z.string()).min(1),
+  title: editText.optional(),
+  album: editText.optional(),
+  /** null vuelve al artista del álbum de la etiqueta. */
+  albumArtist: editText.nullable().optional(),
+  credits: z.array(CreditSchema).min(1).optional(),
+  versionTags: z.array(z.string().trim().min(1).max(50)).optional(),
+});
+export type EditTracksRequest = z.infer<typeof EditTracksRequestSchema>;
+
+export const SetAliasRequestSchema = z.object({ alias: editText, artist: editText });
+export type SetAliasRequest = z.infer<typeof SetAliasRequestSchema>;
+
+/** Respaldo de los arreglos de la biblioteca: se exporta y se importa como JSON desde Ajustes. */
+export const LibraryEditsFileSchema = z.object({
+  version: z.literal(1),
+  edits: z.array(
+    z.object({
+      fingerprint: z.string(),
+      title: z.string().nullable(),
+      album: z.string().nullable(),
+      albumArtist: z.string().nullable(),
+    }),
+  ),
+  credits: z.array(z.object({ fingerprint: z.string(), credits: z.array(CreditSchema).min(1) })),
+  versions: z.array(z.object({ fingerprint: z.string(), tags: z.array(z.string()) })),
+  aliases: z.array(z.object({ alias: z.string(), artist: z.string() })),
+});
+export type LibraryEditsFile = z.infer<typeof LibraryEditsFileSchema>;
+
 export const CatalogSchema = z.object({
   serverId: z.string(),
   revision: z.number().int(),

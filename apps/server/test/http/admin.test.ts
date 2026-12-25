@@ -46,6 +46,50 @@ describe('rutas de gestión', () => {
     expect((await app.inject({ url: '/api/catalog' })).json().tracks).toHaveLength(0);
   });
 
+  it('editar datos: título con varias canciones → 400; con una → 204 y se ve en el catálogo', async () => {
+    const { app } = await makeApp();
+    const libDir = await makeLibrary({ 'a.mp3': makeMp3({ title: 'a' }), 'b.mp3': makeMp3({ title: 'b' }) });
+    await app.inject({ method: 'POST', url: '/api/admin/roots', payload: { path: libDir } });
+    let ids: string[] = [];
+    await vi.waitFor(async () => {
+      ids = (await app.inject({ url: '/api/catalog' })).json().tracks.map((t: { id: string }) => t.id);
+      expect(ids).toHaveLength(2);
+    });
+    const many = await app.inject({
+      method: 'PATCH',
+      url: '/api/admin/tracks',
+      payload: { trackIds: ids, title: 'x' },
+    });
+    expect(many.statusCode).toBe(400);
+    const one = await app.inject({
+      method: 'PATCH',
+      url: '/api/admin/tracks',
+      payload: { trackIds: [ids[0]], title: 'Nuevo título' },
+    });
+    expect(one.statusCode).toBe(204);
+    const titles = (await app.inject({ url: '/api/catalog' }))
+      .json()
+      .tracks.map((t: { title: string }) => t.title);
+    expect(titles).toContain('Nuevo título');
+
+    const alias = await app.inject({
+      method: 'PUT',
+      url: '/api/admin/artists/aliases',
+      payload: { alias: 'Canal', artist: 'Soda Stereo' },
+    });
+    expect(alias.statusCode).toBe(204);
+    const exported = await app.inject({ url: '/api/admin/library-edits' });
+    expect(exported.json().aliases).toEqual([{ alias: 'Canal', artist: 'Soda Stereo' }]);
+    const del = await app.inject({ method: 'DELETE', url: '/api/admin/artists/aliases/Canal' });
+    expect(del.statusCode).toBe(204);
+    const imported = await app.inject({
+      method: 'POST',
+      url: '/api/admin/library-edits',
+      payload: exported.json(),
+    });
+    expect(imported.statusCode).toBe(204);
+  });
+
   it('explorador del sistema: accesos y subcarpetas', async () => {
     const { app } = await makeApp();
     const dir = await makeLibrary({ 'Rock/a.mp3': makeMp3({}) });

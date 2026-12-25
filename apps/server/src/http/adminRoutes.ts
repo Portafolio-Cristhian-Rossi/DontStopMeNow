@@ -1,6 +1,10 @@
 import {
   AddRootRequestSchema,
   CreatePlaylistRequestSchema,
+  EditTracksRequestSchema,
+  LibraryEditsFileSchema,
+  SetAliasRequestSchema,
+  type LibraryEditsFile,
   QrPayloadSchema,
   UpdatePlaylistRequestSchema,
   type PairingCodeResponse,
@@ -10,6 +14,7 @@ import {
 import type { FastifyInstance } from 'fastify';
 import { getRevision } from '../db/meta.ts';
 import type { BusEvents } from '../events.ts';
+import { editTracks, exportEdits, importEdits, removeAlias, setAlias } from '../library/edits.ts';
 import { setFavorite } from '../library/favorites.ts';
 import { createPlaylist, deletePlaylist, updatePlaylist } from '../library/playlists.ts';
 import { addRoot, browse, listFolders, listPlaces, listRoots, removeRoot } from '../library/roots.ts';
@@ -71,6 +76,33 @@ export function adminRoutes(app: FastifyInstance, deps: AppDeps): void {
   app.post('/api/admin/playlists', admin, async (req, reply) => {
     const body = parseBody(CreatePlaylistRequestSchema, req.body);
     return reply.status(201).send(createPlaylist(db, bus, body));
+  });
+
+  app.patch('/api/admin/tracks', admin, async (req, reply) => {
+    editTracks(db, bus, parseBody(EditTracksRequestSchema, req.body));
+    return reply.status(204).send();
+  });
+
+  app.put('/api/admin/artists/aliases', admin, async (req, reply) => {
+    const { alias, artist } = parseBody(SetAliasRequestSchema, req.body);
+    setAlias(db, bus, alias, artist);
+    return reply.status(204).send();
+  });
+
+  app.delete<{ Params: { alias: string } }>(
+    '/api/admin/artists/aliases/:alias',
+    admin,
+    async (req, reply) => {
+      removeAlias(db, bus, req.params.alias);
+      return reply.status(204).send();
+    },
+  );
+
+  app.get('/api/admin/library-edits', admin, async (): Promise<LibraryEditsFile> => exportEdits(db));
+
+  app.post('/api/admin/library-edits', admin, async (req, reply) => {
+    importEdits(db, bus, parseBody(LibraryEditsFileSchema, req.body));
+    return reply.status(204).send();
   });
 
   app.put<IdParams>('/api/admin/favorites/:id', admin, async (req, reply) => {
