@@ -2,7 +2,8 @@
  * yt-dlp falso para los tests: se ejecuta con `node fakeYtDlp.ts <args>` e imita las respuestas de yt-dlp según el id
  * del video. Anota cada llamada en `calls.jsonl`, junto al script.
  *
- * ids: ok* baja bien · fail* video no disponible · limit* HTTP 429 · hang* no responde · exists* ya existía.
+ * ids: ok* baja bien · fail* video no disponible · limit* HTTP 429 · hang* no responde · exists* ya existía ·
+ * ytm* video suelto con artistas de YouTube Music.
  */
 import { appendFileSync, existsSync, mkdirSync, readFileSync, writeFileSync } from 'node:fs';
 import { dirname, join } from 'node:path';
@@ -76,7 +77,8 @@ if (args.includes('--version')) {
       }),
     );
   } else {
-    console.log(JSON.stringify({ ...entry(videoId), _type: 'video', webpage_url: url }));
+    const artists = videoId.startsWith('ytm') ? { artists: ['Soda Stereo', 'Gustavo Cerati'] } : {};
+    console.log(JSON.stringify({ ...entry(videoId), ...artists, _type: 'video', webpage_url: url }));
   }
 } else if (videoId.startsWith('ok')) {
   for (const done of [0, 50, 100]) console.log(`dsmn-progress ${done} 100 NA`);

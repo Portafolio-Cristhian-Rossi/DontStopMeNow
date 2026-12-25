@@ -64,6 +64,11 @@ describe('adaptador de yt-dlp', () => {
     expect(p.entries).toEqual([expect.objectContaining({ videoId: 'ok7', position: null })]);
   });
 
+  it('preview de un video con artistas de YouTube Music los conserva', async () => {
+    const p = await yt.preview('https://www.youtube.com/watch?v=ytm1');
+    expect(p.entries[0]!.artists).toEqual(['Soda Stereo', 'Gustavo Cerati']);
+  });
+
   it('preview con link inválido rechaza con el ERROR de yt-dlp', async () => {
     await expect(yt.preview('https://www.youtube.com/watch?v=bad')).rejects.toThrow(
       '[youtube] bad: Video unavailable',

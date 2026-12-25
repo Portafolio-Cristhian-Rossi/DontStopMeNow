@@ -209,6 +209,7 @@ interface RawInfo {
   title?: string;
   channel?: string | null;
   uploader?: string | null;
+  artists?: string[] | null;
   duration?: number | null;
   entries?: RawInfo[];
 }
@@ -223,6 +224,7 @@ function toEntry(e: RawInfo, position: number | null): PreviewEntry {
     url: link,
     title: e.title || 'Video no disponible',
     channel: e.channel ?? e.uploader ?? null,
+    ...(e.artists?.length ? { artists: e.artists } : {}),
     durationSec: duration,
     position,
     unavailable,

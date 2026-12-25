@@ -27,6 +27,9 @@ const VERSION_TAGS: [string, RegExp][] = [
   ['unplugged', /\bunplugged\b/],
 ];
 
+/** Las etiquetas de versión conocidas ("remix", "cover", "live"…); lo demás son variantes con texto propio. */
+export const KNOWN_VERSION_TAGS: readonly string[] = VERSION_TAGS.map(([tag]) => tag);
+
 /** Ruido de YouTube que se quita en cualquier parte, incluido el nombre ("Time to Make History REAL Lyrics"). */
 const NOISE_ANYWHERE =
   /\b(official music video|official video|official audio|music video|lyric video|video oficial|with lyrics|w lyrics|lyrics)\b/g;

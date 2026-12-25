@@ -5,6 +5,13 @@ const name = (max: number) => z.string().trim().min(1).max(max);
 export const AudioFormatSchema = z.enum(['mp3', 'flac', 'm4a', 'aac', 'ogg', 'opus', 'wav']);
 export type AudioFormat = z.infer<typeof AudioFormatSchema>;
 
+export const CreditRoleSchema = z.enum(['main', 'original', 'remixer', 'featured']);
+export type CreditRole = z.infer<typeof CreditRoleSchema>;
+
+/** Un artista acreditado en una canción: principal, original (de un cover), remixer o invitado. */
+export const CreditSchema = z.object({ name: z.string().trim().min(1).max(200), role: CreditRoleSchema });
+export type Credit = z.infer<typeof CreditSchema>;
+
 export const TrackSchema = z.object({
   id: z.string(),
   title: z.string(),
@@ -20,6 +27,10 @@ export const TrackSchema = z.object({
   available: z.boolean(),
   /** Cuándo se marcó como favorita (ms), o null. Opcional: los servidores viejos no lo mandan. */
   favoritedAt: z.number().int().nullable().optional(),
+  /** Créditos efectivos. Opcional: los servidores viejos no lo mandan (vale `artist` como principal). */
+  credits: z.array(CreditSchema).optional(),
+  /** Marcas de versión conocidas ("remix", "cover", "live"…). Opcional, como `credits`. */
+  versionTags: z.array(z.string()).optional(),
 });
 export type Track = z.infer<typeof TrackSchema>;
 
@@ -236,6 +247,8 @@ export const PreviewEntrySchema = z.object({
   url: z.string(),
   title: z.string(),
   channel: z.string().nullable(),
+  /** Artistas que informa YouTube Music; en las playlists planas casi nunca vienen. */
+  artists: z.array(z.string()).optional(),
   durationSec: z.number().nullable(),
   position: z.number().int().nullable(),
   unavailable: z.boolean(),

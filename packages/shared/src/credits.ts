@@ -1,0 +1,88 @@
+import { KNOWN_VERSION_TAGS, parseSongTitle } from './dedupe.ts';
+import { normalizeKey } from './normalize.ts';
+import type { Credit } from './schemas.ts';
+
+/** Créditos, marcas de versión y si parece la versión oficial, deducidos de un video de YouTube. */
+export interface DetectedCredits {
+  credits: Credit[];
+  versionTags: string[];
+  official: boolean;
+}
+
+/** Marcas que nunca son la versión oficial del artista, aunque la suba su canal. */
+const NOT_OFFICIAL = new Set(['remix', 'sped up', 'slowed', 'nightcore']);
+
+const SPLIT = /^(.+?)\s+[-–—]\s+(.+)$/;
+const GROUP = /[([【]([^)\]】]*)[)\]】]/g;
+const FEAT = /^(?:feat\.?|ft\.?|featuring)\s+(.+)$/i;
+const LOOSE_FEAT = /(?:^|\s)(?:feat\.?|ft\.?|featuring)\s+(.+)$/i;
+const REMIX = /^(.*?)\s*remix$/i;
+const COVER = /^(?:cover\s+(?:de|by|of)\s+(.+)|(.+?)\s+cover)$/i;
+/** "(Official Remix)", "(Extended Remix)": no nombran a nadie. */
+const NOT_A_NAME = /^(official|oficial|original|extended|radio|club|the)$/i;
+
+/** Nombre del canal sin " - Topic", "VEVO" ni " Official". */
+function channelName(channel: string | null): string {
+  return (channel ?? '')
+    .replace(/\s*-\s*topic$/i, '')
+    .replace(/vevo$/i, '')
+    .replace(/\s*official$/i, '')
+    .trim();
+}
+
+/**
+ * Créditos de un video: el artista principal (de YouTube Music, de "Artista - Canción" o del canal), el remixer de
+ * "(X Remix)", el original de "(X cover)" / "(cover de X)" y los invitados de "feat.". Los nombres quedan tal como
+ * vienen, con mayúsculas y tildes.
+ */
+export function detectCredits(title: string, channel: string | null, ytArtists?: string[]): DetectedCredits {
+  const versionTags = parseSongTitle(title, channel).tags.filter((t) => KNOWN_VERSION_TAGS.includes(t));
+  const split = SPLIT.exec(title);
+  let mainName = split ? split[1]!.trim() : channelName(channel);
+  let rest = split ? split[2]! : title;
+
+  const extra: Credit[] = [];
+  const add = (name: string | undefined, role: Credit['role']) => {
+    const clean = name?.trim();
+    if (clean && !NOT_A_NAME.test(clean)) extra.push({ name: clean, role });
+  };
+
+  // "Artista ft. Otro - Canción": el invitado también puede venir del lado del artista.
+  const featInMain = LOOSE_FEAT.exec(mainName);
+  if (featInMain) {
+    add(featInMain[1], 'featured');
+    mainName = mainName.slice(0, featInMain.index).trim();
+  }
+
+  rest = rest.replace(GROUP, (_group, inner: string) => {
+    const text = inner.trim();
+    const feat = FEAT.exec(text);
+    const remix = REMIX.exec(text);
+    const cover = COVER.exec(text);
+    if (feat) add(feat[1], 'featured');
+    else if (remix) add(remix[1], 'remixer');
+    else if (cover) add(cover[1] ?? cover[2], 'original');
+    return ' ';
+  });
+  const looseFeat = LOOSE_FEAT.exec(rest.trim());
+  if (looseFeat) add(looseFeat[1], 'featured');
+
+  const fromYt = (ytArtists ?? []).map((a) => a.trim()).filter(Boolean);
+  const mains: Credit[] = fromYt.length
+    ? fromYt.map((name, i) => ({ name, role: i === 0 ? 'main' : 'featured' }))
+    : mainName
+      ? [{ name: mainName, role: 'main' }]
+      : [];
+  const seen = new Set(mains.map((c) => normalizeKey(c.name)));
+  const credits = [...mains, ...extra.filter((c) => !seen.has(normalizeKey(c.name)))];
+
+  const sameAsChannel =
+    Boolean(split) && mainName !== '' && normalizeKey(channelName(channel)) === normalizeKey(mainName);
+  const officialChannel = /\s-\s*topic$/i.test(channel ?? '') || /vevo$/i.test(channel ?? '');
+  const official =
+    credits.length > 0 &&
+    !versionTags.some((t) => NOT_OFFICIAL.has(t)) &&
+    (fromYt.length > 0 || officialChannel || sameAsChannel);
+
+  return { credits, versionTags, official };
+}
