@@ -1,6 +1,7 @@
 import { useCallback, useDeferredValue, useMemo, useState } from 'react';
 import { useCatalog } from '../api/queries.ts';
 import { AddToPlaylistDialog } from '../components/AddToPlaylistDialog.tsx';
+import { requestEditTracks } from '../components/editTracks.ts';
 import { Icon } from '../components/Icon.tsx';
 import { LibraryTabs } from '../components/LibraryTabs.tsx';
 import { PageHeader } from '../components/PageHeader.tsx';
@@ -80,6 +81,14 @@ export function SongsPage() {
           <button type="button" disabled={selected.size === 0} onClick={() => setAdding(true)}>
             <Icon name="mas" size={18} />
             Agregar a lista… {selected.size > 0 && `(${selected.size})`}
+          </button>
+          <button
+            type="button"
+            disabled={selected.size === 0}
+            onClick={() => requestEditTracks([...selected])}
+          >
+            <Icon name="opciones" size={18} />
+            Editar datos… {selected.size > 0 && `(${selected.size})`}
           </button>
         </div>
       </LibraryTabs>

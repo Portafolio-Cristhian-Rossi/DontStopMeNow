@@ -2076,3 +2076,139 @@ dialog.modal .list-plain button {
   width: 100%;
   justify-content: flex-start;
 }
+
+/* Créditos y marcas de versión */
+
+.visually-hidden {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  overflow: hidden;
+  clip: rect(0 0 0 0);
+  white-space: nowrap;
+}
+
+.version-badges {
+  display: inline-flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 4px;
+  min-width: 0;
+}
+
+.version-badges .badge {
+  margin: 0;
+  padding: 1px 8px;
+  font-size: 0.72rem;
+}
+
+.credit-note {
+  color: var(--muted);
+  font-size: 0.8rem;
+  white-space: nowrap;
+}
+
+.link-button {
+  min-height: 0;
+  padding: 0 4px;
+  border: 0;
+  color: var(--accent);
+  font-weight: 600;
+  text-decoration: underline;
+}
+
+.link-button:hover {
+  background: transparent;
+}
+
+.artist-aliases {
+  margin: 4px 0 0;
+}
+
+.artist-section {
+  margin-top: 28px;
+}
+
+.section-head {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  margin-bottom: 8px;
+}
+
+.section-head h2 {
+  margin: 0;
+}
+
+/* Diálogo "Editar datos" */
+
+dialog.modal.edit-tracks {
+  width: min(36rem, 94vw);
+}
+
+.edit-tracks form {
+  display: grid;
+  gap: 12px;
+}
+
+.field {
+  display: grid;
+  gap: 6px;
+  margin: 0;
+  padding: 0;
+  border: 0;
+  color: var(--text-soft);
+  font-size: 0.9rem;
+  font-weight: 600;
+}
+
+.field legend {
+  margin-bottom: 6px;
+  padding: 0;
+}
+
+.field input[type='text'],
+.field select {
+  min-width: 0;
+  width: 100%;
+}
+
+.tag-checks {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px 14px;
+  font-weight: 500;
+}
+
+.tag-checks label {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+}
+
+.credits-editor {
+  display: grid;
+  gap: 8px;
+  justify-items: start;
+}
+
+.credit-row {
+  display: grid;
+  grid-template-columns: 1fr 11rem auto;
+  gap: 8px;
+  width: 100%;
+}
+
+.credit-row input[type='text'],
+.credit-row select {
+  min-width: 0;
+}
+
+.credit-row.missing input[type='text'] {
+  border-color: var(--warn-text);
+}
+
+.title-cell .version-badges {
+  flex: none;
+  flex-wrap: nowrap;
+}

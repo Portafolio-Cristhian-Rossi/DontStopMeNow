@@ -86,3 +86,38 @@ export function detectCredits(title: string, channel: string | null, ytArtists?:
 
   return { credits, versionTags, official };
 }
+
+/** Nombre en español de cada marca de versión conocida, para mostrarla. */
+const VERSION_LABELS: Record<string, string> = {
+  live: 'En vivo',
+  remix: 'Remix',
+  acoustic: 'Acústico',
+  extended: 'Extended',
+  'sped up': 'Sped up',
+  slowed: 'Slowed',
+  nightcore: 'Nightcore',
+  instrumental: 'Instrumental',
+  cover: 'Cover',
+  karaoke: 'Karaoke',
+  demo: 'Demo',
+  'radio edit': 'Radio edit',
+  unplugged: 'Unplugged',
+};
+
+/** Cómo se muestra una marca de versión; las que no son conocidas quedan tal cual. */
+export const versionLabel = (tag: string): string => VERSION_LABELS[tag] ?? tag;
+
+/** Nota corta de los créditos extra: "cover de X", "remix de X" o "con X"; null si solo hay principales. */
+export function creditNote(credits: Credit[]): string | null {
+  const names = (role: Credit['role']) =>
+    credits
+      .filter((c) => c.role === role)
+      .map((c) => c.name)
+      .join(', ');
+  const parts = [
+    names('original') && `cover de ${names('original')}`,
+    names('remixer') && `remix de ${names('remixer')}`,
+    names('featured') && `con ${names('featured')}`,
+  ].filter(Boolean);
+  return parts.length ? parts.join(' · ') : null;
+}

@@ -4,6 +4,7 @@ import { api } from '../api/client.ts';
 import { useScanStatus } from '../api/events.ts';
 import { queryKeys, useIssues, useRoots } from '../api/queries.ts';
 import { Icon } from '../components/Icon.tsx';
+import { LibraryEditsSettings } from '../components/LibraryEditsSettings.tsx';
 import { PageHeader } from '../components/PageHeader.tsx';
 import { SystemFolderDialog } from '../components/SystemFolderDialog.tsx';
 import { UpdateSettings } from '../components/UpdateSettings.tsx';
@@ -168,6 +169,10 @@ export function SettingsPage() {
 
       <section className="panel">
         <UpdateSettings />
+      </section>
+
+      <section className="panel">
+        <LibraryEditsSettings />
       </section>
 
       <section className="panel">

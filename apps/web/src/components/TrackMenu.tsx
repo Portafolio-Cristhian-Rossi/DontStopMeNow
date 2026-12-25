@@ -3,6 +3,7 @@ import { useEffect, useRef, useState, type KeyboardEvent, type ReactNode } from 
 import { useNavigate } from 'react-router';
 import { usePlayerActions } from '../player/PlayerContext.tsx';
 import { requestAddToPlaylist } from './addToPlaylist.ts';
+import { requestEditTracks } from './editTracks.ts';
 import { Icon, type IconName } from './Icon.tsx';
 import { notify } from './Toast.tsx';
 
@@ -28,7 +29,7 @@ function Item({
   );
 }
 
-/** Botón "⋯" de una canción: encolar, agregar a una lista o ir a su álbum. */
+/** Botón "⋯" de una canción: encolar, agregar a una lista, editar sus datos o ir a su álbum. */
 export function TrackMenu({ track, showAlbum = true }: { track: Track; showAlbum?: boolean }) {
   const [open, setOpen] = useState(false);
   const [upward, setUpward] = useState(false);
@@ -130,6 +131,9 @@ export function TrackMenu({ track, showAlbum = true }: { track: Track; showAlbum
           </Item>
           <Item icon="listas" onSelect={() => pick(() => requestAddToPlaylist([track.id]))}>
             Agregar a lista…
+          </Item>
+          <Item icon="opciones" onSelect={() => pick(() => requestEditTracks([track.id]))}>
+            Editar datos…
           </Item>
           {showAlbum && (
             <Item

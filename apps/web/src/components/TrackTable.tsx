@@ -4,6 +4,7 @@ import { formatDuration } from '@dsmn/shared';
 import { HeartButton } from './HeartButton.tsx';
 import { Icon } from './Icon.tsx';
 import { TrackMenu } from './TrackMenu.tsx';
+import { VersionBadges } from './VersionBadges.tsx';
 
 interface Props {
   tracks: Track[];
@@ -56,6 +57,7 @@ export function TitleCell({
             </span>
           )}
         </span>
+        <VersionBadges versionTags={t.versionTags} credits={t.credits} />
       </span>
     </td>
   );

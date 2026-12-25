@@ -11,6 +11,7 @@ export const queryKeys = {
   ytSources: ['yt-sources'],
   pairingCode: ['pairing-code'],
   update: ['update'],
+  libraryEdits: ['library-edits'],
 } as const;
 
 const UPDATE_REFRESH_MS = 30 * 60 * 1000;
@@ -27,3 +28,5 @@ export const useDownloadJobs = () =>
 export const useUpdate = () =>
   useQuery({ queryKey: queryKeys.update, queryFn: api.updateStatus, refetchInterval: UPDATE_REFRESH_MS });
 export const useYtSources = () => useQuery({ queryKey: queryKeys.ytSources, queryFn: api.ytSources });
+/** Arreglos de la biblioteca (alias de artistas, ediciones): para "Incluye" y "Separar". */
+export const useLibraryEdits = () => useQuery({ queryKey: queryKeys.libraryEdits, queryFn: api.exportEdits });

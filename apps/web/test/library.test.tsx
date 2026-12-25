@@ -44,21 +44,35 @@ describe('biblioteca', () => {
     expect(rowTitles()).toEqual(['Canción ñandú']);
   });
 
-  it('artistas enlazan a sus álbumes', async () => {
+  it('artistas enlazan a su página con canciones y álbumes', async () => {
     fakeServer({
       'GET /api/catalog': () =>
         makeCatalog({
+          tracks: [
+            makeTrack('a', { title: 'Mustapha', artist: 'Queen', albumId: 'q1' }),
+            makeTrack('b', { title: 'Hunter', artist: 'Björk', albumId: 'b1' }),
+          ],
           albums: [
-            { id: 'q1', title: 'Jazz', artist: 'Queen', year: null, coverId: null, trackIds: [] },
-            { id: 'b1', title: 'Homogenic', artist: 'Björk', year: null, coverId: null, trackIds: [] },
+            { id: 'q1', title: 'Jazz', artist: 'Queen', year: null, coverId: null, trackIds: ['a'] },
+            { id: 'b1', title: 'Homogenic', artist: 'Björk', year: null, coverId: null, trackIds: ['b'] },
           ],
         }),
+      'GET /api/admin/library-edits': () => ({
+        version: 1,
+        edits: [],
+        credits: [],
+        versions: [],
+        aliases: [],
+      }),
     });
     renderWithProviders(<App />, { route: '/biblioteca/artistas' });
-    await userEvent.click(await screen.findByRole('link', { name: /Queen/ }));
-    expect(location()).toBe('/biblioteca/albumes?artista=Queen');
-    expect(await screen.findByRole('link', { name: /Jazz/ })).toBeInTheDocument();
-    expect(screen.queryByRole('link', { name: /Homogenic/ })).not.toBeInTheDocument();
+    const queen = await screen.findByRole('link', { name: /Queen/ });
+    expect(queen).toHaveTextContent('1 canción · 1 álbum');
+    await userEvent.click(queen);
+    expect(location()).toBe('/biblioteca/artistas/Queen');
+    expect(await screen.findByRole('heading', { level: 1, name: 'Queen' })).toBeInTheDocument();
+    expect(screen.getByText('Mustapha')).toBeInTheDocument();
+    expect(screen.queryByText('Hunter')).not.toBeInTheDocument();
   });
 
   it('muestra estado vacío con link a Ajustes', async () => {

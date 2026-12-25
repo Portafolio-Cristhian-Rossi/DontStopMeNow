@@ -4,6 +4,7 @@ import { useUpdate } from '../api/queries.ts';
 import { PlayerBar } from '../player/PlayerBar.tsx';
 import { PlayerProvider } from '../player/PlayerContext.tsx';
 import { AddToPlaylistHost } from './AddToPlaylistHost.tsx';
+import { EditTracksHost } from './EditTracksHost.tsx';
 import { Icon, type IconName } from './Icon.tsx';
 import { Toast } from './Toast.tsx';
 
@@ -65,6 +66,7 @@ export function Layout() {
             <PlayerBar />
             <Toast />
             <AddToPlaylistHost />
+            <EditTracksHost />
           </div>
         </PlayerProvider>
       </DownloadProgressContext.Provider>

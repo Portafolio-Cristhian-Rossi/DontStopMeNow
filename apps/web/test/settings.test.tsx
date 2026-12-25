@@ -133,4 +133,37 @@ describe('ajustes', () => {
     expect(await screen.findByText('D:\\Música\\roto.mp3')).toBeInTheDocument();
     expect(screen.getByText('No se detectó audio')).toBeInTheDocument();
   });
+  describe('arreglos de la biblioteca', () => {
+    const FILE = {
+      version: 1,
+      edits: [],
+      credits: [],
+      versions: [],
+      aliases: [{ alias: '7clouds Rock', artist: 'Soda Stereo' }],
+    };
+
+    it('exportar descarga el respaldo', async () => {
+      const createObjectURL = vi.fn(() => 'blob:respaldo');
+      vi.stubGlobal('URL', Object.assign(URL, { createObjectURL, revokeObjectURL: vi.fn() }));
+      const server = setup({ 'GET /api/admin/library-edits': () => FILE });
+      await userEvent.click(await screen.findByRole('button', { name: 'Exportar arreglos' }));
+      await waitFor(() => expect(createObjectURL).toHaveBeenCalledTimes(1));
+      expect(callsTo(server, 'GET', '/api/admin/library-edits')).toHaveLength(1);
+    });
+
+    it('importar manda el archivo y rechaza uno que no es un respaldo', async () => {
+      const server = setup({ 'POST /api/admin/library-edits': () => undefined });
+      const input = await screen.findByLabelText('Importar arreglos');
+      await userEvent.upload(
+        input,
+        new File([JSON.stringify(FILE)], 'arreglos.json', { type: 'application/json' }),
+      );
+      await waitFor(() => expect(callsTo(server, 'POST', '/api/admin/library-edits')).toHaveLength(1));
+      expect(callsTo(server, 'POST', '/api/admin/library-edits')[0]!.body).toEqual(FILE);
+
+      await userEvent.upload(input, new File(['{"hola": 1}'], 'otro.json', { type: 'application/json' }));
+      expect(await screen.findByText('Ese archivo no es un respaldo de arreglos')).toBeInTheDocument();
+      expect(callsTo(server, 'POST', '/api/admin/library-edits')).toHaveLength(1);
+    });
+  });
 });

@@ -4,10 +4,12 @@ import type {
   CreatePlaylistRequest,
   Device,
   DownloadJob,
+  EditTracksRequest,
   EnqueueRequest,
   ErrorCode,
   FsBrowseResponse,
   FsFolder,
+  LibraryEditsFile,
   PairingCodeResponse,
   Playlist,
   Preview,
@@ -71,6 +73,13 @@ export const api = {
   deletePlaylist: (id: string) => request<void>('DELETE', `/api/admin/playlists/${encodeURIComponent(id)}`),
   setFavorite: (trackId: string, on: boolean) =>
     request<void>(on ? 'PUT' : 'DELETE', `/api/admin/favorites/${encodeURIComponent(trackId)}`),
+  editTracks: (req: EditTracksRequest) => request<void>('PATCH', '/api/admin/tracks', req),
+  setAlias: (alias: string, artist: string) =>
+    request<void>('PUT', '/api/admin/artists/aliases', { alias, artist }),
+  removeAlias: (alias: string) =>
+    request<void>('DELETE', `/api/admin/artists/aliases/${encodeURIComponent(alias)}`),
+  exportEdits: () => request<LibraryEditsFile>('GET', '/api/admin/library-edits'),
+  importEdits: (file: LibraryEditsFile) => request<void>('POST', '/api/admin/library-edits', file),
   pairingCode: () => request<PairingCodeResponse>('POST', '/api/admin/pairing-code'),
   devices: () => request<Device[]>('GET', '/api/admin/devices'),
   revokeDevice: (id: string) => request<void>('DELETE', `/api/admin/devices/${encodeURIComponent(id)}`),

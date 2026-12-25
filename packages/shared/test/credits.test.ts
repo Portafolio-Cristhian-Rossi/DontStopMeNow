@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { detectCredits, type Credit } from '../src/index.ts';
+import { KNOWN_VERSION_TAGS, creditNote, detectCredits, versionLabel, type Credit } from '../src/index.ts';
 
 const main = (name: string): Credit => ({ name, role: 'main' });
 const original = (name: string): Credit => ({ name, role: 'original' });
@@ -101,5 +101,23 @@ describe('detectCredits', () => {
       versionTags: [],
       official: true,
     });
+  });
+});
+
+describe('versionLabel', () => {
+  it('nombra en español cada marca conocida', () => {
+    expect(versionLabel('live')).toBe('En vivo');
+    expect(versionLabel('sped up')).toBe('Sped up');
+    expect(KNOWN_VERSION_TAGS.every((t) => versionLabel(t) !== t)).toBe(true);
+    expect(versionLabel('p3r ver')).toBe('p3r ver');
+  });
+});
+
+describe('creditNote', () => {
+  it('dice de quién es el cover o el remix', () => {
+    expect(creditNote([main('Fulana'), original('Soda Stereo')])).toBe('cover de Soda Stereo');
+    expect(creditNote([main('Soda Stereo'), remixer('DJ Kolo')])).toBe('remix de DJ Kolo');
+    expect(creditNote([main('Daft Punk'), featured('Pharrell Williams')])).toBe('con Pharrell Williams');
+    expect(creditNote([main('Queen')])).toBeNull();
   });
 });

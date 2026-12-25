@@ -2,6 +2,7 @@ import { Navigate, Route, Routes } from 'react-router';
 import { Layout } from './components/Layout.tsx';
 import { AlbumPage } from './pages/AlbumPage.tsx';
 import { AlbumsPage } from './pages/AlbumsPage.tsx';
+import { ArtistPage } from './pages/ArtistPage.tsx';
 import { ArtistsPage } from './pages/ArtistsPage.tsx';
 import { DevicesPage } from './pages/DevicesPage.tsx';
 import { DownloadPage } from './pages/DownloadPage.tsx';
@@ -22,6 +23,7 @@ export function App() {
           <Route path="albumes" element={<AlbumsPage />} />
           <Route path="albumes/:id" element={<AlbumPage />} />
           <Route path="artistas" element={<ArtistsPage />} />
+          <Route path="artistas/:name" element={<ArtistPage />} />
           <Route path="canciones" element={<SongsPage />} />
         </Route>
         <Route path="listas" element={<PlaylistsPage />} />
