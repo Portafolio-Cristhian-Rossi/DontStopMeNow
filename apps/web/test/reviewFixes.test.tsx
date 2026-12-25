@@ -88,7 +88,7 @@ describe('canciones: bibliotecas grandes', () => {
     await waitFor(() => expect(screen.getAllByRole('row').length).toBe(12)); // Tema 59 y Tema 590-599
     expect(screen.queryByText(/Mostrando 500/)).not.toBeInTheDocument();
     // 500 filas en jsdom tardan ~3 s solas; con los demás archivos en paralelo pasan de 5 s.
-  }, 15_000);
+  }, 30_000); // jsdom con 600 filas es lento en una máquina cargada; en el navegador es instantáneo.
 });
 
 describe('reintentos', () => {
