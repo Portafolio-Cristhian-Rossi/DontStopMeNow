@@ -67,7 +67,7 @@ describe('menú de cada canción', () => {
     await userEvent.click(within(await openMenu('dos')).getByRole('menuitem', { name: 'Agregar a lista…' }));
     await userEvent.click(within(screen.getByRole('dialog')).getByRole('button', { name: 'Gym' }));
     expect(callsTo(server, 'PATCH', '/api/admin/playlists/gym')[0]?.body).toEqual({ trackIds: ['t1', 't2'] });
-    expect(await screen.findByRole('alert')).toHaveTextContent('Agregadas 1 canciones a Gym');
+    expect(await screen.findByRole('alert')).toHaveTextContent('Agregada 1 canción a Gym');
   });
 
   it('Escape cierra el menú y devuelve el foco al botón', async () => {

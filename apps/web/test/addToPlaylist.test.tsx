@@ -39,7 +39,7 @@ describe('Agregar a lista', () => {
     const dialog = await selectAndOpen(['uno', 'dos']);
     await userEvent.click(within(dialog).getByRole('button', { name: 'Gym' }));
     expect(callsTo(server, 'PATCH', '/api/admin/playlists/gym')[0]?.body).toEqual({ trackIds: ['t1', 't2'] });
-    expect(await screen.findByText('Agregadas 1 canciones a Gym')).toBeInTheDocument();
+    expect(await screen.findByText('Agregada 1 canción a Gym')).toBeInTheDocument();
     expect(screen.queryByRole('dialog')).not.toBeInTheDocument();
   });
 
@@ -51,8 +51,16 @@ describe('Agregar a lista', () => {
     expect(callsTo(server, 'PATCH', '/api/admin/playlists/gym')).toHaveLength(0);
   });
 
-  it('crea una lista nueva con la selección', async () => {
-    const server = setup();
+  it('crea una lista nueva con la selección y aparece en Listas', async () => {
+    let created: Playlist | null = null;
+    const server = fakeServer({
+      'GET /api/catalog': () => makeCatalog({ playlists: created ? [...playlists, created] : playlists }),
+      'POST /api/admin/playlists': (body) => {
+        created = { id: 'nueva', folder: null, ...(body as Omit<Playlist, 'id' | 'folder'>) };
+        return created;
+      },
+    });
+    renderWithProviders(<App />, { route: '/biblioteca/canciones' });
     const dialog = await selectAndOpen(['dos']);
     await userEvent.type(within(dialog).getByRole('textbox', { name: 'Nueva lista' }), 'Viaje');
     await userEvent.click(within(dialog).getByRole('button', { name: 'Crear' }));
@@ -61,6 +69,9 @@ describe('Agregar a lista', () => {
       name: 'Viaje',
       trackIds: ['t2'],
     });
+    expect(await screen.findByText('Creada la lista Viaje con 1 canción')).toBeInTheDocument();
+    await userEvent.click(screen.getByRole('link', { name: 'Listas' }));
+    expect(await screen.findByRole('link', { name: /Viaje/ })).toHaveTextContent('1 canción');
   });
 
   it('no ofrece listas de carpeta', async () => {

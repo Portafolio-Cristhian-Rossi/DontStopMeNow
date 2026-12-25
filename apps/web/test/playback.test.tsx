@@ -1,8 +1,8 @@
 import { screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
-import { describe, expect, it } from 'vitest';
+import { afterEach, describe, expect, it, vi } from 'vitest';
 import { App } from '../src/App.tsx';
-import { fakeServer, location, makeCatalog, renderWithProviders } from './utils.tsx';
+import { callsTo, fakeServer, location, makeCatalog, renderWithProviders } from './utils.tsx';
 
 function albumRoute() {
   const catalog = makeCatalog();
@@ -74,5 +74,42 @@ describe('reproducción', () => {
     renderWithProviders(<App />, { route: '/reproduciendo' });
     expect(await screen.findByText(/No está sonando nada/)).toBeInTheDocument();
     expect(screen.queryByRole('region', { name: 'Reproductor' })).not.toBeInTheDocument();
+  });
+  describe('escuchas', () => {
+    afterEach(() => {
+      vi.useRealTimers();
+    });
+
+    it('una canción que sonó más de 30 s cuenta una vez al pasar a la siguiente', async () => {
+      vi.useFakeTimers({ shouldAdvanceTime: true });
+      const { catalog, album, route } = albumRoute();
+      const server = fakeServer({
+        'GET /api/catalog': () => catalog,
+        'POST /api/admin/plays': () => new Response(null, { status: 204 }),
+      });
+      renderWithProviders(<App />, { route });
+      await userEvent.click(await screen.findByRole('button', { name: 'Reproducir' }));
+      const bar = await screen.findByRole('region', { name: 'Reproductor' });
+      const startedAt = Date.now();
+      await vi.advanceTimersByTimeAsync(31_000);
+      await userEvent.click(within(bar).getByRole('button', { name: 'Siguiente' }));
+
+      await waitFor(() => expect(callsTo(server, 'POST', '/api/admin/plays')).toHaveLength(1));
+      const body = callsTo(server, 'POST', '/api/admin/plays')[0]!.body as Record<string, unknown>;
+      expect(body.trackId).toBe(album.trackIds[0]);
+      expect(body.id).toEqual(expect.any(String));
+      expect(body.msPlayed).toBeGreaterThanOrEqual(31_000);
+      expect(Math.abs((body.playedAt as number) - startedAt)).toBeLessThan(2000);
+    });
+
+    it('saltar enseguida no cuenta', async () => {
+      const { catalog, route } = albumRoute();
+      const server = fakeServer({ 'GET /api/catalog': () => catalog });
+      renderWithProviders(<App />, { route });
+      await userEvent.click(await screen.findByRole('button', { name: 'Reproducir' }));
+      const bar = await screen.findByRole('region', { name: 'Reproductor' });
+      await userEvent.click(within(bar).getByRole('button', { name: 'Siguiente' }));
+      expect(callsTo(server, 'POST', '/api/admin/plays')).toHaveLength(0);
+    });
   });
 });

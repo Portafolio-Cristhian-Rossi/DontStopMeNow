@@ -1,4 +1,6 @@
+import { PlayTracker } from '@dsmn/shared';
 import { createContext, useContext, useEffect, useState, useSyncExternalStore, type ReactNode } from 'react';
+import { api } from '../api/client.ts';
 import { useCatalog } from '../api/queries.ts';
 import { Player, type PlayerSnapshot } from './player.ts';
 
@@ -29,7 +31,36 @@ export function PlayerProvider({ children }: { children: ReactNode }) {
     if (data) player.syncCatalog(data);
   }, [player, data]);
 
+  useEffect(() => trackPlays(player), [player]);
+
   return <PlayerContext.Provider value={player}>{children}</PlayerContext.Provider>;
+}
+
+/**
+ * Registra las escuchas en el servidor para las estadísticas: cuenta cuando una canción sonó lo suficiente y se pasa a
+ * otra, se detiene o se cierra la página. Si el servidor no responde, la escucha se pierde (solo se avisa en consola).
+ */
+function trackPlays(player: Player): () => void {
+  const tracker = new PlayTracker((play) => {
+    api.recordPlay({ id: crypto.randomUUID(), ...play }).catch((err: unknown) => {
+      console.warn('No se pudo registrar la escucha', err);
+    });
+  });
+  const update = () => {
+    const s = player.getSnapshot();
+    tracker.update(
+      { trackId: s.track?.id ?? null, playing: s.playing, durationMs: s.durationMs },
+      Date.now(),
+    );
+  };
+  const flush = () => tracker.flush(Date.now());
+  update();
+  const unsubscribe = player.subscribe(update);
+  window.addEventListener('pagehide', flush);
+  return () => {
+    unsubscribe();
+    window.removeEventListener('pagehide', flush);
+  };
 }
 
 /** Solo el reproductor, sin suscribirse: para páginas que llaman acciones y no muestran el estado. */

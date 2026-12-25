@@ -44,7 +44,7 @@ export function AddToPlaylistDialog({ trackIds, onClose }: Props) {
     }
     void run(async () => {
       await api.updatePlaylist(id, { trackIds: [...playlist.trackIds, ...added] });
-      return `Agregadas ${added.length} canciones a ${playlist.name}`;
+      return `${added.length === 1 ? 'Agregada 1 canción' : `Agregadas ${added.length} canciones`} a ${playlist.name}`;
     });
   }
 
@@ -54,7 +54,7 @@ export function AddToPlaylistDialog({ trackIds, onClose }: Props) {
     if (!trimmed) return;
     void run(async () => {
       await api.createPlaylist({ type: 'manual', name: trimmed, trackIds });
-      return `Creada la lista ${trimmed} con ${trackIds.length} canciones`;
+      return `Creada la lista ${trimmed} con ${trackIds.length === 1 ? '1 canción' : `${trackIds.length} canciones`}`;
     });
   }
 

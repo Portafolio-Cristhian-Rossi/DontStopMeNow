@@ -171,7 +171,8 @@ export function PlaylistsPage() {
                     {p.name}
                   </strong>
                   <span className="muted">
-                    {p.type === 'manual' ? 'Manual' : 'Carpeta'} · {p.trackIds.length} canciones
+                    {p.type === 'manual' ? 'Manual' : 'Carpeta'} · {p.trackIds.length}{' '}
+                    {p.trackIds.length === 1 ? 'canción' : 'canciones'}
                   </span>
                 </span>
               </Link>

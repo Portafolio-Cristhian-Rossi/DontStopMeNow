@@ -2212,3 +2212,23 @@ dialog.modal.edit-tracks {
   flex: none;
   flex-wrap: nowrap;
 }
+
+/* Créditos en la vista previa de descarga */
+
+.preview-table td .version-badges {
+  margin-top: 4px;
+}
+
+.preview-table tr.credits-row td {
+  padding-top: 0;
+  border-top: 0;
+}
+
+.preview-credits {
+  display: grid;
+  gap: 10px;
+  max-width: 40rem;
+  padding: 10px 12px;
+  border-radius: var(--radius);
+  background: var(--surface-2);
+}

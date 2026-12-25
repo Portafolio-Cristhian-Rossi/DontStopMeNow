@@ -64,6 +64,22 @@ function setup(
     'GET /api/admin/downloads/jobs': () => [],
     'GET /api/admin/downloads/sources': () => [],
     'POST /api/admin/downloads/preview': () => (typeof preview === 'function' ? preview() : preview),
+    'POST /api/admin/downloads/search': (body) => ({
+      ...PREVIEW,
+      kind: 'video',
+      ytPlaylistId: null,
+      title: `Búsqueda: ${(body as { query: string }).query}`,
+      url: 'https://www.youtube.com/results?search_query=persiana',
+      playlistSize: 2,
+      entries: [
+        entry('ofi', 1, {
+          title: 'Persiana Americana',
+          official: true,
+          credits: [{ name: 'Soda Stereo', role: 'main' }],
+        }),
+        entry('spd', 2, { title: 'Persiana Americana (sped up)', versionTags: ['sped up'], selected: false }),
+      ],
+    }),
     'POST /api/admin/downloads/jobs': (body) => ({
       id: 9,
       ...(body as object),
@@ -134,8 +150,8 @@ describe('descargar', () => {
       rootId: 1,
       folder: 'AC_DC_ Hits_',
       items: [
-        { videoId: 'a', position: 1, title: 'Canción a' },
-        { videoId: 'b', position: 2, title: 'Canción b' },
+        { videoId: 'a', position: 1, title: 'Canción a', credits: [], versionTags: [] },
+        { videoId: 'b', position: 2, title: 'Canción b', credits: [], versionTags: [] },
       ],
     });
     await waitFor(() => expect(screen.queryByText('Repetida de #01')).not.toBeInTheDocument());
@@ -218,5 +234,103 @@ describe('descargar', () => {
     );
     await look('https://www.youtube.com/watch?v=bad');
     expect(await screen.findByText('[youtube] bad: Video unavailable')).toBeInTheDocument();
+  });
+  describe('créditos y versiones', () => {
+    it('un remix viene desmarcado y con su marca; una oficial dice Oficial', async () => {
+      setup({
+        ...PREVIEW,
+        entries: [
+          entry('o', 1, { title: 'Original', official: true, credits: [{ name: 'Fulana', role: 'main' }] }),
+          entry('r', 2, {
+            title: 'Original (DJ X Remix)',
+            versionTags: ['remix'],
+            selected: false,
+            credits: [
+              { name: 'Fulana', role: 'main' },
+              { name: 'DJ X', role: 'remixer' },
+            ],
+          }),
+        ],
+      });
+      await look();
+      expect(await screen.findByText('Remix')).toBeInTheDocument();
+      expect(box('Original (DJ X Remix)')).not.toBeChecked();
+      expect(screen.getByText('remix de DJ X')).toBeInTheDocument();
+      expect(screen.getByText('Oficial')).toBeInTheDocument();
+      expect(box('Original')).toBeChecked();
+    });
+
+    it('encolar manda los créditos y marcas de cada video', async () => {
+      const server = setup({
+        ...PREVIEW,
+        entries: [entry('o', 1, { title: 'Original', credits: [{ name: 'Fulana', role: 'main' }] })],
+      });
+      await look();
+      await userEvent.click(await screen.findByRole('button', { name: 'Agregar a la cola' }));
+      expect(callsTo(server, 'POST', '/api/admin/downloads/jobs')[0]?.body).toMatchObject({
+        items: [
+          {
+            videoId: 'o',
+            position: 1,
+            title: 'Original',
+            credits: [{ name: 'Fulana', role: 'main' }],
+            versionTags: [],
+          },
+        ],
+      });
+    });
+
+    it('un cover sin original abre los créditos con la fila del original vacía', async () => {
+      const server = setup({
+        ...PREVIEW,
+        entries: [
+          entry('c', 1, {
+            title: 'Persiana (cover)',
+            versionTags: ['cover'],
+            credits: [{ name: 'Mengano', role: 'main' }],
+          }),
+        ],
+      });
+      await look();
+      await userEvent.click(await screen.findByRole('button', { name: 'Créditos de Persiana (cover)' }));
+      expect(screen.getByRole('textbox', { name: 'Artista principal de Persiana (cover)' })).toHaveValue(
+        'Mengano',
+      );
+      expect(screen.getByRole('textbox', { name: 'Nombre del crédito 1' })).toHaveValue('');
+      expect(screen.getByRole('combobox', { name: 'Rol del crédito 1' })).toHaveValue('original');
+      await userEvent.type(screen.getByRole('textbox', { name: 'Nombre del crédito 1' }), 'Soda Stereo');
+      expect(box('Persiana (cover)')).toBeChecked();
+      await userEvent.click(screen.getByRole('button', { name: 'Agregar a la cola' }));
+      expect(callsTo(server, 'POST', '/api/admin/downloads/jobs')[0]?.body).toMatchObject({
+        items: [
+          {
+            videoId: 'c',
+            credits: [
+              { name: 'Mengano', role: 'main' },
+              { name: 'Soda Stereo', role: 'original' },
+            ],
+            versionTags: ['cover'],
+          },
+        ],
+      });
+    });
+
+    it('buscar en YouTube muestra los resultados y los encola como videos sueltos', async () => {
+      const server = setup();
+      await userEvent.type(await screen.findByRole('searchbox', { name: 'Buscar en YouTube' }), 'persiana');
+      await userEvent.click(screen.getByRole('button', { name: 'Buscar' }));
+      expect(await screen.findByRole('heading', { name: 'Resultados para «persiana»' })).toBeInTheDocument();
+      expect(callsTo(server, 'POST', '/api/admin/downloads/search')[0]?.body).toEqual({ query: 'persiana' });
+      expect(box('Persiana Americana')).toBeChecked();
+      expect(box('Persiana Americana (sped up)')).not.toBeChecked();
+      expect(screen.getByText('Oficial')).toBeInTheDocument();
+      expect(screen.getByRole('textbox', { name: 'Subcarpeta' })).toHaveValue('');
+      await userEvent.click(screen.getByRole('button', { name: 'Agregar a la cola' }));
+      expect(callsTo(server, 'POST', '/api/admin/downloads/jobs')[0]?.body).toMatchObject({
+        kind: 'video',
+        folder: '',
+        items: [{ videoId: 'ofi', credits: [{ name: 'Soda Stereo', role: 'main' }] }],
+      });
+    });
   });
 });

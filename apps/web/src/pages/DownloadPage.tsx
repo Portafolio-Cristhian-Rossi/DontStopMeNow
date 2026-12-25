@@ -12,18 +12,22 @@ import { YtSources } from '../components/YtSources.tsx';
 export function DownloadPage() {
   const ytdlp = useYtDlp();
   const [url, setUrl] = useState('');
+  const [query, setQuery] = useState('');
   const [preview, setPreview] = useState<Preview | null>(null);
+  /** Lo que se buscó, si la vista previa es de una búsqueda. */
+  const [searched, setSearched] = useState<string | null>(null);
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const [message, setMessage] = useState<string | null>(null);
 
   const ready = Boolean(ytdlp.data?.version && ytdlp.data.ffmpeg);
 
-  async function show(load: () => Promise<Preview>) {
+  async function show(load: () => Promise<Preview>, search: string | null = null) {
     setLoading(true);
     setError(null);
     setMessage(null);
     setPreview(null);
+    setSearched(search);
     try {
       setPreview(await load());
     } catch (err) {
@@ -37,6 +41,12 @@ export function DownloadPage() {
     e.preventDefault();
     const link = url.trim();
     if (link) void show(() => api.preview(link));
+  }
+
+  function find(e: FormEvent) {
+    e.preventDefault();
+    const q = query.trim();
+    if (q) void show(() => api.search(q), q);
   }
 
   return (
@@ -65,7 +75,22 @@ export function DownloadPage() {
           Ver
         </button>
       </form>
-      {loading && <p className="muted">Leyendo el link…</p>}
+      <form className="link-box" onSubmit={find}>
+        <label>
+          <Icon name="buscar" />
+          <input
+            type="search"
+            aria-label="Buscar en YouTube"
+            placeholder="O buscá en YouTube: artista y canción"
+            value={query}
+            onChange={(e) => setQuery(e.target.value)}
+          />
+        </label>
+        <button type="submit" disabled={loading || !query.trim()}>
+          Buscar
+        </button>
+      </form>
+      {loading && <p className="muted">{searched === null ? 'Leyendo el link…' : 'Buscando en YouTube…'}</p>}
       {error && <p className="error">{error}</p>}
       {message && <p className="muted">{message}</p>}
       {preview && (
@@ -73,10 +98,11 @@ export function DownloadPage() {
           key={`${preview.url}:${preview.sourceId ?? ''}`}
           preview={preview}
           canEnqueue={ready}
+          heading={searched === null ? undefined : `Resultados para «${searched}»`}
           onEnqueued={(title) => {
             setPreview(null);
-            setUrl('');
-            setMessage(`Agregado a la cola: ${title}`);
+            if (searched === null) setUrl('');
+            setMessage(searched === null ? `Agregado a la cola: ${title}` : 'Agregado a la cola');
           }}
         />
       )}

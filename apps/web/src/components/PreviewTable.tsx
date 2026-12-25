@@ -3,18 +3,44 @@ import {
   formatDuration,
   sanitizeFolderName,
   type AnalyzedEntry,
+  type Credit,
   type Preview,
 } from '@dsmn/shared';
 import { useQueryClient } from '@tanstack/react-query';
-import { useState } from 'react';
+import { Fragment, useState } from 'react';
 import { api } from '../api/client.ts';
 import { queryKeys, useRoots } from '../api/queries.ts';
+import { CreditsEditor, extraCredits, joinCredits, type CreditDraft } from './CreditsEditor.tsx';
+import { VersionBadges } from './VersionBadges.tsx';
 
 interface Props {
   preview: Preview;
   /** yt-dlp y ffmpeg listos; si no, no se puede encolar. */
   canEnqueue: boolean;
   onEnqueued(title: string): void;
+  /** Título de la tarjeta en lugar del de la vista previa (por ejemplo, "Resultados para «…»"). */
+  heading?: string;
+}
+
+/** Créditos corregidos a mano de un video, como en "Editar datos". */
+interface CreditOverride {
+  main: string;
+  extras: CreditDraft[];
+}
+
+const mainNames = (credits: Credit[]) =>
+  credits
+    .filter((c) => c.role === 'main')
+    .map((c) => c.name)
+    .join(', ');
+
+/** Lo que muestra el editor al abrirse: a un cover sin original le agrega la fila del original, vacía. */
+function initialOverride(e: AnalyzedEntry): CreditOverride {
+  const extras = extraCredits(e.credits);
+  if (e.versionTags.includes('cover') && !extras.some((c) => c.role === 'original')) {
+    extras.unshift({ name: '', role: 'original' });
+  }
+  return { main: mainNames(e.credits), extras };
 }
 
 const TAG_LABELS: Record<string, string> = {
@@ -31,7 +57,7 @@ export const thumbnailUrl = (videoId: string) =>
   `https://i.ytimg.com/vi/${encodeURIComponent(videoId)}/mqdefault.jpg`;
 
 /** Lista de videos de un link con las marcas de duplicados, el destino y "Agregar a la cola". */
-export function PreviewTable({ preview, canEnqueue, onEnqueued }: Props) {
+export function PreviewTable({ preview, canEnqueue, onEnqueued, heading }: Props) {
   const queryClient = useQueryClient();
   const roots = useRoots().data ?? [];
   const fixed = preview.destination;
@@ -45,6 +71,28 @@ export function PreviewTable({ preview, canEnqueue, onEnqueued }: Props) {
   );
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
+  const [overrides, setOverrides] = useState<Map<string, CreditOverride>>(() => new Map());
+  const [editing, setEditing] = useState<string | null>(null);
+
+  const creditsFor = (e: AnalyzedEntry): Credit[] => {
+    const o = overrides.get(e.videoId);
+    return o ? joinCredits(o.main, o.extras) : e.credits;
+  };
+
+  function toggleEditor(e: AnalyzedEntry) {
+    if (editing === e.videoId) {
+      setEditing(null);
+      return;
+    }
+    if (!overrides.has(e.videoId)) setOverrides((prev) => new Map(prev).set(e.videoId, initialOverride(e)));
+    setEditing(e.videoId);
+  }
+
+  const setOverride = (videoId: string, patch: Partial<CreditOverride>) =>
+    setOverrides((prev) => {
+      const current = prev.get(videoId);
+      return current ? new Map(prev).set(videoId, { ...current, ...patch }) : prev;
+    });
 
   const rootId = chosenRoot ?? choices[0]?.id ?? null;
   const available = preview.entries.filter((e) => !e.unavailable);
@@ -95,7 +143,13 @@ export function PreviewTable({ preview, canEnqueue, onEnqueued }: Props) {
         folder: folder.trim(),
         items: preview.entries
           .filter((e) => selected.has(e.videoId))
-          .map((e) => ({ videoId: e.videoId, position: e.position, title: e.title })),
+          .map((e) => ({
+            videoId: e.videoId,
+            position: e.position,
+            title: e.title,
+            credits: creditsFor(e),
+            versionTags: e.versionTags,
+          })),
       });
       for (const key of [queryKeys.downloadJobs, queryKeys.ytSources]) {
         await queryClient.invalidateQueries({ queryKey: key });
@@ -108,45 +162,91 @@ export function PreviewTable({ preview, canEnqueue, onEnqueued }: Props) {
     }
   }
 
-  const rows = (entries: AnalyzedEntry[]) =>
-    entries.map((e) => (
-      <tr key={e.videoId} className={e.unavailable ? 'unavailable' : undefined}>
-        <td>
-          <input
-            type="checkbox"
-            aria-label={e.title}
-            checked={selected.has(e.videoId)}
-            disabled={e.unavailable}
-            onChange={() => toggle(e.videoId)}
-          />
-        </td>
-        <td className="muted">{number(e.position)}</td>
-        <td>
-          <span className="preview-title">
-            {!e.unavailable && (
-              <img
-                className="preview-thumb"
-                src={thumbnailUrl(e.videoId)}
-                alt=""
-                loading="lazy"
-                onError={(ev) => {
-                  ev.currentTarget.style.visibility = 'hidden';
-                }}
+  const editor = (e: AnalyzedEntry) => {
+    const o = overrides.get(e.videoId);
+    if (editing !== e.videoId || !o) return null;
+    return (
+      <tr className="credits-row">
+        <td />
+        <td colSpan={6}>
+          <div className="preview-credits">
+            <label className="field">
+              Artista principal
+              <input
+                type="text"
+                aria-label={`Artista principal de ${e.title}`}
+                placeholder="Varios separados por coma"
+                value={o.main}
+                onChange={(ev) => setOverride(e.videoId, { main: ev.target.value })}
               />
-            )}
-            <span>{e.title}</span>
-          </span>
-        </td>
-        <td className="muted">{e.channel ?? ''}</td>
-        <td className="muted">{e.durationSec === null ? '—' : formatDuration(e.durationSec * 1000)}</td>
-        <td>
-          {marks(e).map((m) => (
-            <span key={m} className="badge">
-              {m}
-            </span>
-          ))}
+            </label>
+            <CreditsEditor
+              value={o.extras}
+              onChange={(extras) => setOverride(e.videoId, { extras })}
+              highlightEmpty={e.versionTags.includes('cover')}
+            />
+          </div>
         </td>
       </tr>
+    );
+  };
+
+  const rows = (entries: AnalyzedEntry[]) =>
+    entries.map((e) => (
+      <Fragment key={e.videoId}>
+        <tr className={e.unavailable ? 'unavailable' : undefined}>
+          <td>
+            <input
+              type="checkbox"
+              aria-label={e.title}
+              checked={selected.has(e.videoId)}
+              disabled={e.unavailable}
+              onChange={() => toggle(e.videoId)}
+            />
+          </td>
+          <td className="muted">{number(e.position)}</td>
+          <td>
+            <span className="preview-title">
+              {!e.unavailable && (
+                <img
+                  className="preview-thumb"
+                  src={thumbnailUrl(e.videoId)}
+                  alt=""
+                  loading="lazy"
+                  onError={(ev) => {
+                    ev.currentTarget.style.visibility = 'hidden';
+                  }}
+                />
+              )}
+              <span>{e.title}</span>
+            </span>
+            <VersionBadges versionTags={e.versionTags} credits={creditsFor(e)} official={e.official} />
+          </td>
+          <td className="muted">{e.channel ?? ''}</td>
+          <td className="muted">{e.durationSec === null ? '—' : formatDuration(e.durationSec * 1000)}</td>
+          <td>
+            {marks(e).map((m) => (
+              <span key={m} className="badge">
+                {m}
+              </span>
+            ))}
+          </td>
+          <td>
+            {!e.unavailable && (
+              <button
+                type="button"
+                className="small"
+                aria-label={`Créditos de ${e.title}`}
+                aria-expanded={editing === e.videoId}
+                onClick={() => toggleEditor(e)}
+              >
+                Créditos
+              </button>
+            )}
+          </td>
+        </tr>
+        {editor(e)}
+      </Fragment>
     ));
 
   const table = (entries: AnalyzedEntry[]) => (
@@ -160,6 +260,7 @@ export function PreviewTable({ preview, canEnqueue, onEnqueued }: Props) {
             <th>Canal</th>
             <th>Duración</th>
             <th aria-label="Marcas" />
+            <th aria-label="Créditos" />
           </tr>
         </thead>
         <tbody>{rows(entries)}</tbody>
@@ -170,7 +271,7 @@ export function PreviewTable({ preview, canEnqueue, onEnqueued }: Props) {
   return (
     <section className="card preview">
       <div className="toolbar preview-head">
-        <h2>{preview.title}</h2>
+        <h2>{heading ?? preview.title}</h2>
         <span className="muted">{preview.entries.length} videos</span>
         <span className="preview-count">
           {selected.size} de {available.length} elegidas
