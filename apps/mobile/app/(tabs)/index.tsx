@@ -7,7 +7,7 @@ import { Cover } from '../../src/components/Cover.tsx';
 import { ScreenHeader } from '../../src/components/ScreenHeader.tsx';
 import { TrackActions } from '../../src/components/TrackActions.tsx';
 import { TrackRow } from '../../src/components/TrackRow.tsx';
-import { libraryView } from '../../src/core/library.ts';
+import { artistDetails, libraryView } from '../../src/core/library.ts';
 import { useApp } from '../../src/state/AppContext.tsx';
 import { usePlayer } from '../../src/state/PlayerContext.tsx';
 import { Button } from '../../src/ui/Button.tsx';
@@ -163,7 +163,7 @@ export default function Biblioteca() {
               style={({ pressed }) => [styles.artist, pressed && styles.pressed]}
               onPress={() => router.push({ pathname: '/artista/[name]', params: { name: item.name } })}
               accessibilityRole="button"
-              accessibilityLabel={`${item.name}, ${plural(item.trackIds.length, 'canción', 'canciones')}`}
+              accessibilityLabel={`${item.name}, ${artistDetails(item)}`}
             >
               <View style={styles.avatar}>
                 <Cover coverId={item.coverId} title={item.name} size={48} />
@@ -172,15 +172,12 @@ export default function Biblioteca() {
                 <Text style={styles.strong} numberOfLines={1}>
                   {item.name}
                 </Text>
-                <Text style={styles.muted}>
-                  {plural(item.trackIds.length, 'canción', 'canciones')} ·{' '}
-                  {plural(item.albumIds.length, 'álbum', 'álbumes')}
-                </Text>
+                <Text style={styles.muted}>{artistDetails(item)}</Text>
               </View>
               <Pressable
                 style={({ pressed }) => [styles.artistPlay, pressed && styles.pressed]}
                 onPress={() =>
-                  player.playList(item.trackIds, Math.floor(Math.random() * item.trackIds.length), {
+                  player.playList(item.playIds, Math.floor(Math.random() * item.playIds.length), {
                     shuffle: true,
                   })
                 }

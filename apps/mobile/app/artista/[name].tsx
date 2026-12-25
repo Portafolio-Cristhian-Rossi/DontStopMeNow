@@ -1,7 +1,8 @@
-import { formatDuration, type Track } from '@dsmn/shared';
+import { Ionicons } from '@expo/vector-icons';
+import { formatDuration, type ArtistSections, type Track } from '@dsmn/shared';
 import { Link, Stack, useLocalSearchParams } from 'expo-router';
 import { useCallback, useMemo, useState } from 'react';
-import { FlatList, Pressable, StyleSheet, View } from 'react-native';
+import { FlatList, Pressable, SectionList, StyleSheet, View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { Cover } from '../../src/components/Cover.tsx';
 import { MiniPlayer } from '../../src/components/MiniPlayer.tsx';
@@ -17,7 +18,26 @@ import { colors } from '../../src/ui/theme.ts';
 
 const ALBUM_SIZE = 132;
 
-/** Un artista: todo lo suyo descargado para escucharlo de corrido o mezclado, con sus álbumes arriba. */
+/** Las mismas secciones y títulos que la página de artista de la web. */
+const SECTIONS: { key: keyof ArtistSections; title: string }[] = [
+  { key: 'songs', title: 'Canciones' },
+  { key: 'covers', title: 'Covers' },
+  { key: 'remixes', title: 'Remixes' },
+  { key: 'versions', title: 'Versiones de otros' },
+  { key: 'appearsIn', title: 'Aparece en' },
+];
+
+interface Section {
+  key: keyof ArtistSections;
+  title: string;
+  ids: string[];
+  data: Track[];
+}
+
+/**
+ * Un artista: lo suyo descargado, con sus álbumes arriba y separado en Canciones, Covers, Remixes, Versiones de otros
+ * y Aparece en. Reproducir y Aleatorio usan lo propio (canciones y covers).
+ */
 export default function ArtistScreen() {
   const { name } = useLocalSearchParams<{ name: string }>();
   const { catalog, downloadedIds } = useApp();
@@ -33,19 +53,24 @@ export default function ArtistScreen() {
   if (!view || !artist) return <Text style={styles.missing}>Artista no encontrado</Text>;
 
   const byId = new Map(view.tracks.map((t) => [t.id, t]));
-  const tracks = artist.trackIds.flatMap((id) => byId.get(id) ?? []);
-  const ids = tracks.map((t) => t.id);
+  const tracksOf = (ids: string[]) => ids.flatMap((id) => byId.get(id) ?? []);
+  const ids = tracksOf(artist.playIds).map((t) => t.id);
   const albums = view.albums.filter((a) => artist.albumIds.includes(a.id));
   const albumTitle = new Map(view.albums.map((a) => [a.id, a.title]));
-  const total = tracks.reduce((s, t) => s + t.durationMs, 0);
+  const total = tracksOf(ids).reduce((s, t) => s + t.durationMs, 0);
+  const sections: Section[] = SECTIONS.map(({ key, title }) => {
+    const data = tracksOf(artist.sections[key]);
+    return { key, title, ids: data.map((t) => t.id), data };
+  }).filter((sec) => sec.data.length > 0);
 
   return (
     <View style={styles.screen}>
       <Stack.Screen options={{ title: '' }} />
-      <FlatList
+      <SectionList
         style={styles.screen}
-        data={tracks}
-        keyExtractor={(t) => t.id}
+        sections={sections}
+        keyExtractor={(t, i) => `${t.id}:${i}`}
+        stickySectionHeadersEnabled={false}
         contentContainerStyle={[styles.list, { paddingBottom: insets.bottom + 24 }]}
         ListHeaderComponent={
           <View>
@@ -60,13 +85,15 @@ export default function ArtistScreen() {
                 </Text>
                 <Text style={styles.details}>
                   {[
-                    plural(tracks.length, 'canción', 'canciones'),
-                    plural(albums.length, 'álbum', 'álbumes'),
+                    plural(ids.length, 'canción', 'canciones'),
+                    albums.length > 0 ? plural(albums.length, 'álbum', 'álbumes') : null,
                     formatDuration(total),
-                  ].join(' · ')}
+                  ]
+                    .filter(Boolean)
+                    .join(' · ')}
                 </Text>
               </View>
-              <PlayButtons trackIds={ids} />
+              {ids.length > 0 && <PlayButtons trackIds={ids} />}
             </View>
             {albums.length > 1 && (
               <>
@@ -93,15 +120,37 @@ export default function ArtistScreen() {
                 />
               </>
             )}
-            <Text style={styles.section}>Canciones</Text>
           </View>
         }
-        renderItem={({ item, index }) => (
+        renderSectionHeader={({ section }) => (
+          <View style={styles.sectionHead}>
+            <Text style={styles.sectionTitle} accessibilityRole="header">
+              {section.title}
+            </Text>
+            <Pressable
+              style={({ pressed }) => [styles.sectionPlay, pressed && styles.pressed]}
+              onPress={() => player.playList(section.ids, 0)}
+              hitSlop={8}
+              accessibilityRole="button"
+              accessibilityLabel={`Reproducir ${section.title.toLowerCase()}`}
+            >
+              <Ionicons name="play" size={18} color={colors.text} />
+            </Pressable>
+          </View>
+        )}
+        renderItem={({ item, index, section }) => (
           <TrackRow
             track={item}
-            meta={[albumTitle.get(item.albumId), formatDuration(item.durationMs)].filter(Boolean).join(' · ')}
+            meta={[
+              section.key === 'songs' || section.key === 'covers'
+                ? albumTitle.get(item.albumId)
+                : item.artist,
+              formatDuration(item.durationMs),
+            ]
+              .filter(Boolean)
+              .join(' · ')}
             onMenu={openMenu}
-            onPress={() => player.playList(ids, index)}
+            onPress={() => player.playList(section.ids, index)}
           />
         )}
       />
@@ -128,6 +177,17 @@ const styles = StyleSheet.create({
   title: { fontSize: 28, fontWeight: '800', textAlign: 'center', lineHeight: 32 },
   details: { color: colors.textSoft, textAlign: 'center' },
   section: { fontWeight: '700', fontSize: 17, paddingHorizontal: 16, marginTop: 20, marginBottom: 8 },
+  sectionHead: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    justifyContent: 'space-between',
+    paddingLeft: 16,
+    paddingRight: 8,
+    marginTop: 20,
+    marginBottom: 4,
+  },
+  sectionTitle: { fontWeight: '700', fontSize: 17 },
+  sectionPlay: { width: 44, height: 44, alignItems: 'center', justifyContent: 'center' },
   albums: { paddingHorizontal: 16, gap: 12 },
   album: { width: ALBUM_SIZE },
   albumTitle: { marginTop: 6, fontWeight: '600', fontSize: 13 },

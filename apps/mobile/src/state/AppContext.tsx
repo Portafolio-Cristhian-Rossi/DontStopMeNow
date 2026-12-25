@@ -106,8 +106,10 @@ export interface AppValue {
   relocate(): Promise<void>;
   /** Cuántas canciones bajadas no están en el destino actual (se pueden mover). */
   outsideTarget(): number;
-  /** Cambios de favoritas y listas que todavía no llegaron a la compu. */
+  /** Cambios de favoritas y listas que todavía no llegaron a la compu (las escuchas no cuentan). */
   pendingCount: number;
+  /** Manda pronto los cambios pendientes (por ejemplo, una escucha recién encolada por el reproductor). */
+  sendPending(): void;
   setFavorite(trackId: string, on: boolean): void;
   /** Crea una lista (queda marcada para bajar) y devuelve su id. */
   createPlaylist(name: string, trackIds?: string[]): string;
@@ -313,7 +315,8 @@ export function AppProvider({ children }: { children: ReactNode }) {
     () => ({
       ...local,
       catalog,
-      pendingCount: local.pending.length,
+      pendingCount: local.pending.filter((c) => c.kind !== 'play').length,
+      sendPending: flushSoon,
       downloadedIds,
       sync,
       online,
@@ -434,6 +437,7 @@ export function AppProvider({ children }: { children: ReactNode }) {
       local,
       catalog,
       edit,
+      flushSoon,
       downloadedIds,
       sync,
       online,

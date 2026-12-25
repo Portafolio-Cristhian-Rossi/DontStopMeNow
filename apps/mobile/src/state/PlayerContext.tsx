@@ -8,7 +8,7 @@ import {
   useSyncExternalStore,
   type ReactNode,
 } from 'react';
-import { Platform } from 'react-native';
+import { AppState, Platform } from 'react-native';
 import type { Catalog } from '@dsmn/shared';
 import { PlayerController, type PlayerSnapshot } from '../core/player/controller.ts';
 import type { StoredDownload } from '../core/store.ts';
@@ -72,6 +72,18 @@ export function PlayerProvider({ children }: { children: ReactNode }) {
         downloadPath: lookup.downloadPath,
       }),
   );
+
+  // Cada escucha encolada se manda en cuanto se pueda (la función de envío cambia con el estado de la app).
+  useEffect(() => player.setOnPlayRecorded(app.sendPending), [player, app.sendPending]);
+
+  // Al pasar a segundo plano cuenta lo que ya se escuchó: puede que la app no vuelva (la cierran o se apaga).
+  useEffect(() => {
+    const sub = AppState.addEventListener('change', (state) => {
+      if (state === 'background') player.flushPlays();
+    });
+    return () => sub.remove();
+  }, [player]);
+
   const snapshot = useSyncExternalStore(player.subscribe, player.getSnapshot);
 
   // Modo de audio: sigue sonando con la pantalla apagada y pausa en llamadas. Luego se retoma la cola guardada.

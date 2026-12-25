@@ -102,6 +102,28 @@ export class LocalStore {
       etag,
     );
     this.cachedCatalog = { catalog, etag };
+    if (catalog.albumMoves) this.applyAlbumMoves(catalog.albumMoves);
+  }
+
+  /**
+   * Un álbum marcado que cambió de id en la compu (se corrigieron sus datos) sigue marcado con el id nuevo, en el
+   * mismo lugar; si el nuevo ya estaba marcado, queda una sola vez.
+   */
+  applyAlbumMoves(moves: Record<string, string>): void {
+    const current = this.getSelection();
+    const seen = new Set<string>();
+    const next: Selection[] = [];
+    let changed = false;
+    for (const s of current) {
+      const moved = s.kind === 'album' ? moves[s.id] : undefined;
+      const sel = moved ? { kind: s.kind, id: moved } : s;
+      if (moved) changed = true;
+      const key = `${sel.kind}:${sel.id}`;
+      if (seen.has(key)) continue;
+      seen.add(key);
+      next.push(sel);
+    }
+    if (changed) this.replaceSelection(next);
   }
 
   getSelection(): Selection[] {

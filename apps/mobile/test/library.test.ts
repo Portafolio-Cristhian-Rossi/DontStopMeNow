@@ -1,11 +1,15 @@
 import { describe, expect, it } from 'vitest';
-import { entrySize, libraryView, selectionSummary } from '../src/core/library.ts';
+import { artistDetails, entrySize, libraryView, selectionSummary } from '../src/core/library.ts';
 import { makeCatalog, makeTrack } from './helpers.ts';
 
 describe('libraryView', () => {
   it('solo muestra lo descargado y oculta álbumes y listas vacíos', () => {
     const catalog = makeCatalog({
-      tracks: [makeTrack('t1'), makeTrack('t2'), makeTrack('t3', { albumId: 'al2', artist: 'Björk' })],
+      tracks: [
+        makeTrack('t1', { artist: 'Zeta' }),
+        makeTrack('t2', { artist: 'Zeta' }),
+        makeTrack('t3', { albumId: 'al2', artist: 'Björk' }),
+      ],
       albums: [
         { id: 'al1', title: 'Disco', artist: 'Zeta', year: null, coverId: null, trackIds: ['t1', 't2'] },
         { id: 'al2', title: 'Homogenic', artist: 'Björk', year: null, coverId: null, trackIds: ['t3'] },
@@ -19,14 +23,17 @@ describe('libraryView', () => {
     expect(view.albums.map((a) => [a.id, a.trackIds])).toEqual([['al1', ['t1', 't2']]]);
     expect(view.playlists.map((p) => [p.id, p.trackIds])).toEqual([['p1', ['t2']]]);
     expect(view.tracks.map((t) => t.id)).toEqual(['t1', 't2']);
-    expect(view.artists).toEqual([
-      { name: 'Zeta', albumIds: ['al1'], trackIds: ['t1', 't2'], coverId: null },
+    expect(view.artists.map((a) => [a.name, a.albumIds, a.playIds, a.sections.songs])).toEqual([
+      ['Zeta', ['al1'], ['t1', 't2'], ['t1', 't2']],
     ]);
   });
 
   it('ordena artistas con criterio español', () => {
     const catalog = makeCatalog({
-      tracks: [makeTrack('a', { albumId: 'x' }), makeTrack('b', { albumId: 'y' })],
+      tracks: [
+        makeTrack('a', { albumId: 'x', artist: 'Ñandú' }),
+        makeTrack('b', { albumId: 'y', artist: 'Nada' }),
+      ],
       albums: [
         { id: 'x', title: 'X', artist: 'Ñandú', year: null, coverId: null, trackIds: ['a'] },
         { id: 'y', title: 'Y', artist: 'Nada', year: null, coverId: null, trackIds: ['b'] },
@@ -64,11 +71,57 @@ describe('libraryView', () => {
       playlists: [],
     });
     const artists = libraryView(catalog, new Set(['s1', 's2', 's3'])).artists;
-    expect(artists.map((a) => [a.name, a.albumIds, a.trackIds, a.coverId])).toEqual([
+    expect(artists.map((a) => [a.name, a.albumIds, a.playIds, a.coverId])).toEqual([
       ['Rata Blanca', ['mix'], ['s2'], null],
-      ['Soda Stereo', ['mix', 'disco'], ['s1', 's3'], 'c1'],
-      ['Varios artistas', ['mix'], ['s1', 's2'], 'c1'],
+      // La foto sale de un álbum propio antes que de una playlist de varios.
+      ['Soda Stereo', ['mix', 'disco'], ['s1', 's3'], 'c2'],
     ]);
+  });
+
+  it('separa remixes, versiones de otros y apariciones; solo cuenta lo descargado', () => {
+    const catalog = makeCatalog({
+      tracks: [
+        makeTrack('persiana', { albumId: 'signos', artist: 'Soda Stereo' }),
+        makeTrack('remix', {
+          albumId: 'signos',
+          artist: 'Soda Stereo',
+          credits: [
+            { name: 'Soda Stereo', role: 'main' },
+            { name: 'DJ Kolo', role: 'remixer' },
+          ],
+          versionTags: ['remix'],
+        }),
+        makeTrack('cover', {
+          albumId: 'fulana',
+          artist: 'Fulana',
+          credits: [
+            { name: 'Fulana', role: 'main' },
+            { name: 'Soda Stereo', role: 'original' },
+          ],
+          versionTags: ['cover'],
+        }),
+        makeTrack('ligera', { albumId: 'signos', artist: 'Soda Stereo' }),
+      ],
+      albums: [
+        {
+          id: 'signos',
+          title: 'Signos',
+          artist: 'Soda Stereo',
+          year: null,
+          coverId: null,
+          trackIds: ['persiana', 'remix', 'ligera'],
+        },
+        { id: 'fulana', title: 'Fulana', artist: 'Fulana', year: null, coverId: null, trackIds: ['cover'] },
+      ],
+      playlists: [],
+    });
+    const artists = libraryView(catalog, new Set(['persiana', 'remix', 'cover'])).artists;
+    const soda = artists.find((a) => a.name === 'Soda Stereo')!;
+    expect(soda.sections.songs).toEqual(['persiana']);
+    expect(soda.sections.remixes.length).toBe(1);
+    expect(soda.sections.versions).toEqual(['cover']);
+    expect(soda.playIds).toEqual(['persiana']);
+    expect(artists.find((a) => a.name === 'DJ Kolo')?.sections.appearsIn).toEqual(['remix']);
   });
 
   it('favoritas: solo las descargadas, la última marcada primero y una vez por huella', () => {
@@ -105,5 +158,29 @@ describe('selectionSummary', () => {
 
   it('entrySize suma tamaños', () => {
     expect(entrySize(makeCatalog(), ['t1', 't2'])).toBe(200);
+  });
+});
+
+describe('artistDetails', () => {
+  const sections = { songs: [], remixes: [], versions: [], covers: [], appearsIn: [] };
+  it('cuenta canciones propias (con covers) y álbumes; si solo aparece, sus apariciones', () => {
+    expect(
+      artistDetails({
+        name: 'A',
+        albumIds: ['al1'],
+        coverId: null,
+        sections: { ...sections, songs: ['t1'], covers: ['t2'], remixes: ['t3'] },
+        playIds: ['t1', 't2'],
+      }),
+    ).toBe('2 canciones · 1 álbum');
+    expect(
+      artistDetails({
+        name: 'B',
+        albumIds: [],
+        coverId: null,
+        sections: { ...sections, appearsIn: ['t3'] },
+        playIds: ['t3'],
+      }),
+    ).toBe('1 aparición');
   });
 });

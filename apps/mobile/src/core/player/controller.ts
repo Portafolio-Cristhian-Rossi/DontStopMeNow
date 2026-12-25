@@ -1,4 +1,5 @@
-import type { Album, Catalog, Track } from '@dsmn/shared';
+import { PlayTracker, type Album, type Catalog, type Track } from '@dsmn/shared';
+import { newPlaylistId } from '../pending.ts';
 import type { LocalStore } from '../store.ts';
 import { coverPath } from '../syncEngine.ts';
 import type { EngineLoop, EngineStatus, FileStore, PlayerEngine } from '../types.ts';
@@ -40,6 +41,10 @@ export interface PlayerDeps {
   /** Ruta del archivo descargado, o null si la canción no está en el celular. */
   downloadPath: (trackId: string) => string | null;
   random?: () => number;
+  /** Reloj para contar escuchas (ms); por defecto `Date.now`. */
+  now?: () => number;
+  /** Se llama después de encolar una escucha, para mandarla a la compu cuando se pueda. */
+  onPlayRecorded?: () => void;
 }
 
 const LOOP: Record<RepeatMode, EngineLoop> = { off: 'none', all: 'all', one: 'single' };
@@ -78,7 +83,16 @@ export class PlayerController {
     albums: new Map(),
   };
 
+  /** Cuenta las escuchas para las estadísticas; cada una se encola como cambio pendiente. */
+  private readonly plays: PlayTracker;
+  private onPlayRecorded: (() => void) | undefined;
+
   constructor(private readonly deps: PlayerDeps) {
+    this.onPlayRecorded = deps.onPlayRecorded;
+    this.plays = new PlayTracker((play) => {
+      deps.store.addPending({ kind: 'play', id: newPlaylistId(), ...play });
+      this.onPlayRecorded?.();
+    });
     deps.engine.onTrackChanged((index) => {
       if (!this.queue) return;
       const manual = this.manualSkip;
@@ -125,6 +139,20 @@ export class PlayerController {
   };
 
   getSnapshot = (): PlayerSnapshot => this.snapshot;
+
+  /** Cambia el aviso de escucha encolada (la función de envío de la app cambia con su estado). */
+  setOnPlayRecorded(fn: (() => void) | undefined): void {
+    this.onPlayRecorded = fn;
+  }
+
+  /** Cuenta lo que está sonando si ya alcanzó (al pasar la app a segundo plano). */
+  flushPlays(): void {
+    this.plays.flush(this.now());
+  }
+
+  private now(): number {
+    return (this.deps.now ?? Date.now)();
+  }
 
   currentTrackId(): string | null {
     return this.queue ? currentId(this.queue) : null;
@@ -405,6 +433,7 @@ export class PlayerController {
       rate: this.rate,
       sleep: this.sleep,
     };
+    this.plays.update({ trackId: id, playing: status.playing, durationMs: status.durationMs }, this.now());
     for (const cb of this.listeners) cb();
   }
 }

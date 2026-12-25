@@ -63,7 +63,7 @@ function fakeEngine() {
   return engine;
 }
 
-function setup(downloaded = ['t1', 't2', 't3', 't4']) {
+function setup(downloaded = ['t1', 't2', 't3', 't4'], clock = { now: 0 }) {
   const catalog: Catalog = makeCatalog({
     tracks: ['t1', 't2', 't3', 't4'].map((id) =>
       makeTrack(id, { title: `Tema ${id}`, coverId: id === 't1' ? 'c1' : null }),
@@ -84,14 +84,17 @@ function setup(downloaded = ['t1', 't2', 't3', 't4']) {
   const store = new LocalStore(sqliteDb());
   const engine = fakeEngine();
   const present = new Set(downloaded);
+  const recorded: number[] = [];
   const controller = new PlayerController({
     engine,
     store,
     files,
     catalog: () => catalog,
     downloadPath: (id) => (present.has(id) ? `/music/${id}.mp3` : null),
+    now: () => clock.now,
+    onPlayRecorded: () => recorded.push(clock.now),
   });
-  return { controller, engine, store, present, files };
+  return { controller, engine, store, present, files, clock, recorded };
 }
 
 const lastCall = (engine: { calls: Call[] }, name: string) =>
@@ -458,5 +461,52 @@ describe('PlayerController: lo descargado se movió de carpeta', () => {
       ['remove', 2],
       ['insert', '/sd/t3.mp3', 2],
     ]);
+  });
+  describe('escuchas', () => {
+    const plays = (store: LocalStore) =>
+      store
+        .getPending()
+        .map((p) => p.change)
+        .filter((c) => c.kind === 'play');
+
+    it('31 s sonando y después siguiente encola una escucha', () => {
+      const { controller, engine, store, clock, recorded } = setup();
+      clock.now = 5000;
+      controller.playList(['t1', 't2'], 0);
+      clock.now = 36_000;
+      controller.next();
+      engine.emitTrack(1);
+      expect(plays(store)).toEqual([
+        { kind: 'play', id: expect.any(String), trackId: 't1', playedAt: 5000, msPlayed: 31_000 },
+      ]);
+      expect(recorded).toEqual([36_000]);
+    });
+
+    it('saltar enseguida no cuenta; las pausas no suman', () => {
+      const { controller, engine, store, clock } = setup();
+      controller.playList(['t1', 't2', 't3'], 0);
+      clock.now = 10_000;
+      controller.next();
+      engine.emitTrack(1);
+      clock.now = 20_000;
+      controller.toggle();
+      clock.now = 100_000;
+      controller.toggle();
+      clock.now = 110_000;
+      controller.next();
+      engine.emitTrack(2);
+      expect(plays(store)).toEqual([]);
+    });
+
+    it('al pasar a segundo plano cuenta lo que ya alcanzó, una sola vez', () => {
+      const { controller, engine, store, clock } = setup();
+      controller.playList(['t1', 't2'], 0);
+      clock.now = 40_000;
+      controller.flushPlays();
+      clock.now = 60_000;
+      controller.next();
+      engine.emitTrack(1);
+      expect(plays(store).map((c) => c.kind === 'play' && c.msPlayed)).toEqual([40_000]);
+    });
   });
 });

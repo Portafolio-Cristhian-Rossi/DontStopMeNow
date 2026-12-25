@@ -2,6 +2,7 @@ import { Ionicons } from '@expo/vector-icons';
 import { formatDuration, type Track } from '@dsmn/shared';
 import { memo } from 'react';
 import { Pressable, StyleSheet, View } from 'react-native';
+import { trackMarks } from '../core/text.ts';
 import { useCurrentTrackId } from '../state/PlayerContext.tsx';
 import { Text } from '../ui/Text.tsx';
 import { colors, TOUCH } from '../ui/theme.ts';
@@ -29,9 +30,10 @@ function Equalizer() {
   );
 }
 
-/** Fila de canción: número o portada, título, corazón si es favorita y el menú "⋯". */
+/** Fila de canción: número o portada, título, marcas de versión, corazón si es favorita y el menú "⋯". */
 export const TrackRow = memo(function TrackRow({ track, number, onPress, onMenu, meta }: Props) {
   const active = useCurrentTrackId() === track.id;
+  const marks = trackMarks(track);
   return (
     <View style={[styles.row, active && styles.rowActive]}>
       <Pressable
@@ -60,6 +62,11 @@ export const TrackRow = memo(function TrackRow({ track, number, onPress, onMenu,
           <Text style={styles.meta} numberOfLines={1}>
             {meta ?? `${track.artist} · ${formatDuration(track.durationMs)}`}
           </Text>
+          {marks && (
+            <Text style={styles.marks} numberOfLines={1}>
+              {marks}
+            </Text>
+          )}
         </View>
         {track.favoritedAt ? (
           <Ionicons name="heart" size={16} color={colors.accent} accessibilityLabel="Favorita" />
@@ -87,6 +94,7 @@ const styles = StyleSheet.create({
   title: { fontSize: 15, fontWeight: '500' },
   titleActive: { color: colors.accent, fontWeight: '600' },
   meta: { fontSize: 13, color: colors.muted },
+  marks: { fontSize: 12, color: colors.faint },
   more: { width: TOUCH, height: TOUCH, alignItems: 'center', justifyContent: 'center' },
   eq: { flexDirection: 'row', alignItems: 'flex-end', gap: 2, height: 14 },
   bar: { width: 3, borderRadius: 2, backgroundColor: colors.accent },

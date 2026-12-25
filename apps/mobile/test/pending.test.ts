@@ -163,4 +163,45 @@ describe('newPlaylistId', () => {
     }
     expect(newPlaylistId(random)).not.toBe(newPlaylistId(random));
   });
+  describe('escuchas pendientes', () => {
+    const PLAY: PendingChange = {
+      kind: 'play',
+      id: 'esc-1',
+      trackId: 't1',
+      playedAt: 1000,
+      msPlayed: 31_000,
+    };
+
+    it('se manda como POST /api/plays con id, canción, inicio y tiempo escuchado', async () => {
+      const fetch = fakeFetch({ 'POST http://srv/api/plays': { status: 204 } });
+      const client = createServerClient({ baseUrl: 'http://srv', token: 'tok', fetch });
+      await client.applyChange(PLAY);
+      expect(fetch.calls[0]).toMatchObject({
+        method: 'POST',
+        body: { id: 'esc-1', trackId: 't1', playedAt: 1000, msPlayed: 31_000 },
+        headers: { Authorization: 'Bearer tok' },
+      });
+    });
+
+    it('la de una canción que ya no existe (404) sale de la cola sin trabar lo demás', async () => {
+      const store = new LocalStore(sqliteDb());
+      store.addPending(PLAY);
+      store.addPending({ kind: 'favorite', trackId: 't2', on: true, at: 1 });
+      const sent: PendingChange[] = [];
+      const client = {
+        applyChange: vi.fn(async (change: PendingChange) => {
+          if (change.kind === 'play') throw new ServerError(404, 'not_found', 'Canción inexistente');
+          sent.push(change);
+        }),
+      };
+      expect(await flushPending({ store, client })).toBe(1);
+      expect(sent.map((c) => c.kind)).toEqual(['favorite']);
+      expect(store.getPending()).toEqual([]);
+    });
+
+    it('no cambia el catálogo', () => {
+      const catalog = makeCatalog();
+      expect(applyPending(catalog, [PLAY])).toEqual(catalog);
+    });
+  });
 });

@@ -102,4 +102,37 @@ describe('LocalStore', () => {
     store.updateDownloadPath('t1', 'content://sd/Uno.mp3');
     expect(store.getDownloads()[0]?.path).toBe('content://sd/Uno.mp3');
   });
+  describe('álbumes movidos', () => {
+    it('reemplaza el álbum viejo por el nuevo sin duplicar', () => {
+      const store = new LocalStore(sqliteDb());
+      store.replaceSelection([
+        { kind: 'album', id: 'A' },
+        { kind: 'album', id: 'B' },
+      ]);
+      store.applyAlbumMoves({ A: 'B' });
+      expect(store.getSelection()).toEqual([{ kind: 'album', id: 'B' }]);
+    });
+
+    it('conserva el lugar del álbum movido', () => {
+      const store = new LocalStore(sqliteDb());
+      store.replaceSelection([
+        { kind: 'album', id: 'A' },
+        { kind: 'playlist', id: 'A' },
+        { kind: 'album', id: 'B' },
+      ]);
+      store.applyAlbumMoves({ A: 'C' });
+      expect(store.getSelection()).toEqual([
+        { kind: 'album', id: 'C' },
+        { kind: 'playlist', id: 'A' },
+        { kind: 'album', id: 'B' },
+      ]);
+    });
+
+    it('se aplican al guardar un catálogo que los trae', () => {
+      const store = new LocalStore(sqliteDb());
+      store.replaceSelection([{ kind: 'album', id: 'A' }]);
+      store.setCatalog({ ...makeCatalog(), albumMoves: { A: 'C' } }, '"8"');
+      expect(store.getSelection()).toEqual([{ kind: 'album', id: 'C' }]);
+    });
+  });
 });

@@ -11,7 +11,9 @@ export type PendingChange =
   | { kind: 'renamePlaylist'; id: string; name: string }
   | { kind: 'deletePlaylist'; id: string }
   | { kind: 'addTracks'; id: string; trackIds: string[] }
-  | { kind: 'removeTrack'; id: string; trackId: string };
+  | { kind: 'removeTrack'; id: string; trackId: string }
+  /** Una escucha para las estadísticas; el `id` evita contarla dos veces si se reenvía. */
+  | { kind: 'play'; id: string; trackId: string; playedAt: number; msPlayed: number };
 
 export interface StoredChange {
   seq: number;
@@ -73,6 +75,8 @@ export function applyPending(catalog: Catalog, changes: PendingChange[]): Catalo
       case 'removeTrack':
         edit(c.id, (p) => ({ ...p, trackIds: p.trackIds.filter((t) => t !== c.trackId) }));
         break;
+      case 'play':
+        break;
     }
   }
 
@@ -119,6 +123,17 @@ export function changeRequest(change: PendingChange): { method: string; path: st
       return { method: 'POST', path: `/api/playlists/${id}/tracks`, body: { trackIds: change.trackIds } };
     case 'removeTrack':
       return { method: 'DELETE', path: `/api/playlists/${id}/tracks/${encodeURIComponent(change.trackId)}` };
+    case 'play':
+      return {
+        method: 'POST',
+        path: '/api/plays',
+        body: {
+          id: change.id,
+          trackId: change.trackId,
+          playedAt: change.playedAt,
+          msPlayed: change.msPlayed,
+        },
+      };
   }
 }
 

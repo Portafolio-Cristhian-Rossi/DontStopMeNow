@@ -1,10 +1,10 @@
 import { Ionicons } from '@expo/vector-icons';
-import type { Catalog, Track } from '@dsmn/shared';
+import { creditsOf, normalizeKey, type Catalog, type Track } from '@dsmn/shared';
 import { router } from 'expo-router';
 import { useEffect, useState, type ComponentProps } from 'react';
 import { AccessibilityInfo, Modal, Pressable, StyleSheet, View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
-import { libraryView } from '../core/library.ts';
+import { libraryView, type ArtistEntry } from '../core/library.ts';
 import { useApp } from '../state/AppContext.tsx';
 import { usePlayer } from '../state/PlayerContext.tsx';
 import { Text } from '../ui/Text.tsx';
@@ -196,11 +196,16 @@ const styles = StyleSheet.create({
   pressed: { backgroundColor: colors.surface3 },
 });
 
-/** El artista de la canción con pantalla propia: el suyo o, si no tiene, el de su álbum. */
+/** El artista de la canción con pantalla propia: uno de sus principales o, si no, cualquiera donde aparezca. */
 function artistOf(track: Track, catalog: Catalog | null, downloadedIds: Set<string>): string | null {
   if (!catalog) return null;
   const artists = libraryView(catalog, downloadedIds).artists;
-  const own = artists.find((a) => a.name === track.artist && a.trackIds.includes(track.id));
-  if (own) return own.name;
-  return artists.find((a) => a.trackIds.includes(track.id))?.name ?? null;
+  const has = (a: ArtistEntry) => Object.values(a.sections).some((ids) => ids.includes(track.id));
+  const mains = new Set(
+    creditsOf(track)
+      .filter((c) => c.role === 'main')
+      .map((c) => normalizeKey(c.name)),
+  );
+  const own = artists.find((a) => mains.has(normalizeKey(a.name)) && has(a));
+  return (own ?? artists.find(has))?.name ?? null;
 }
