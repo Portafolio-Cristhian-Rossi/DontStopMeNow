@@ -36,9 +36,34 @@ describe('base de datos', () => {
     db.exec('PRAGMA user_version = 2');
     db.prepare("INSERT INTO roots (path, status, created_at) VALUES ('D:\\Music', 'online', 0)").run();
     migrate(db);
-    expect({ ...db.prepare('PRAGMA user_version').get() }).toEqual({ user_version: 3 });
+    expect({ ...db.prepare('PRAGMA user_version').get() }).toEqual({ user_version: MIGRATIONS.length });
     expect(db.prepare("SELECT name FROM sqlite_master WHERE name = 'favorites'").get()).toBeTruthy();
     expect(db.prepare('SELECT path FROM roots').all()).toEqual([{ path: 'D:\\Music' }]);
+  });
+
+  it('la migración 4 crea las tablas de arreglos y escuchas y conserva las descargas', () => {
+    const db = new DatabaseSync(':memory:');
+    db.exec('PRAGMA foreign_keys = ON');
+    for (let i = 0; i < 3; i++) db.exec(MIGRATIONS[i]!);
+    db.exec('PRAGMA user_version = 3');
+    db.prepare("INSERT INTO roots (path, status, created_at) VALUES ('D:\\Music', 'online', 0)").run();
+    db.exec(`INSERT INTO yt_jobs (id, url, title, root_id, folder_rel_path, status, created_at)
+             VALUES (1, 'u', 't', 1, 'f', 'done', 0)`);
+    db.exec(`INSERT INTO yt_items (job_id, video_id, title, status) VALUES (1, 'v', 'Canción', 'done')`);
+    migrate(db);
+    for (const t of [
+      'track_edits',
+      'track_credits',
+      'track_version',
+      'artist_aliases',
+      'album_moves',
+      'plays',
+    ]) {
+      expect(db.prepare('SELECT name FROM sqlite_master WHERE name = ?').get(t)).toBeTruthy();
+    }
+    const cols = (db.prepare('PRAGMA table_info(yt_items)').all() as { name: string }[]).map((c) => c.name);
+    expect(cols).toEqual(expect.arrayContaining(['credits', 'version_tags']));
+    expect(db.prepare('SELECT video_id, credits FROM yt_items').all()).toEqual([{ video_id: 'v', credits: null }]);
   });
 
   it('serverId persiste', () => {

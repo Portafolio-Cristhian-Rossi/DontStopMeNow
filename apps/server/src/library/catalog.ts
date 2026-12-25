@@ -1,6 +1,7 @@
 import type { DatabaseSync } from 'node:sqlite';
 import type { Album, Catalog, Playlist, Track } from '@dsmn/shared';
 import { getRevision } from '../db/meta.ts';
+import { effectiveMeta, loadOverlay, type Overlay } from './overlay.ts';
 import { isUnderRelDir } from './paths.ts';
 
 interface TrackRow {
@@ -9,6 +10,8 @@ interface TrackRow {
   rel_path: string;
   title: string;
   artist: string;
+  album: string;
+  album_artist: string | null;
   album_id: string;
   track_no: number | null;
   disc_no: number | null;
@@ -30,11 +33,24 @@ interface PlaylistRow {
 
 const TRACK_ORDER = 'disc_no IS NULL, disc_no, track_no IS NULL, track_no, title';
 
-function toTrack(r: TrackRow): Track {
+/** Días que el catálogo sigue avisando que un álbum cambió de id, para que los celulares lo alcancen a ver. */
+const ALBUM_MOVES_DAYS = 90;
+
+function toTrack(r: TrackRow, overlay: Overlay): Track {
+  const eff = effectiveMeta(
+    {
+      fingerprint: r.fingerprint,
+      title: r.title,
+      artist: r.artist,
+      album: r.album,
+      albumArtist: r.album_artist,
+    },
+    overlay,
+  );
   return {
     id: r.id,
-    title: r.title,
-    artist: r.artist,
+    title: eff.title,
+    artist: eff.artist,
     albumId: r.album_id,
     trackNo: r.track_no,
     discNo: r.disc_no,
@@ -44,6 +60,8 @@ function toTrack(r: TrackRow): Track {
     fingerprint: r.fingerprint,
     coverId: r.cover_id,
     available: r.status === 'online',
+    credits: eff.credits,
+    versionTags: eff.versionTags,
   };
 }
 
@@ -127,7 +145,23 @@ export function buildCatalog(db: DatabaseSync, serverId: string): Catalog {
       }[]
     ).map((f) => [f.fingerprint, f.created_at]),
   );
-  const tracks = trackRows.map((r) => ({ ...toTrack(r), favoritedAt: favorites.get(r.fingerprint) ?? null }));
+  const overlay = loadOverlay(db);
+  const tracks = trackRows.map((r) => ({
+    ...toTrack(r, overlay),
+    favoritedAt: favorites.get(r.fingerprint) ?? null,
+  }));
 
-  return { serverId, revision: getRevision(db), tracks, albums, playlists };
+  const moves = db
+    .prepare('SELECT old_id, new_id FROM album_moves WHERE moved_at >= ?')
+    .all(Date.now() - ALBUM_MOVES_DAYS * 24 * 60 * 60 * 1000) as { old_id: string; new_id: string }[];
+  const albumMoves = moves.length ? Object.fromEntries(moves.map((m) => [m.old_id, m.new_id])) : undefined;
+
+  return {
+    serverId,
+    revision: getRevision(db),
+    tracks,
+    albums,
+    playlists,
+    ...(albumMoves ? { albumMoves } : {}),
+  };
 }

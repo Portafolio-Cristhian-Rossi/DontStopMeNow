@@ -59,6 +59,8 @@ export const CatalogSchema = z.object({
   tracks: z.array(TrackSchema),
   albums: z.array(AlbumSchema),
   playlists: z.array(PlaylistSchema),
+  /** Álbumes que cambiaron de id por un arreglo (id viejo → nuevo), para que el celular siga lo marcado. */
+  albumMoves: z.record(z.string(), z.string()).optional(),
 });
 export type Catalog = z.infer<typeof CatalogSchema>;
 

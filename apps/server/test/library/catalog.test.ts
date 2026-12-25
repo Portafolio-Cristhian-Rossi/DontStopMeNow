@@ -5,6 +5,8 @@ import { beforeEach, describe, expect, it } from 'vitest';
 import { EventBus } from '../../src/events.ts';
 import { buildCatalog } from '../../src/library/catalog.ts';
 import { createPlaylist } from '../../src/library/playlists.ts';
+import { refreshAlbums } from '../../src/scan/reconcile.ts';
+import { albumId } from '@dsmn/shared';
 import { createScanner, type Scanner } from '../../src/scan/scanner.ts';
 import { addRootRow, makeDb, makeLibrary, tmpDir } from '../helpers/fixtures.ts';
 import { makeMp3 } from '../helpers/mp3.ts';
@@ -61,5 +63,56 @@ describe('buildCatalog', () => {
     await scanner.scanAll();
     db.prepare("UPDATE roots SET status = 'offline'").run();
     expect(buildCatalog(db, 's').tracks[0]!.available).toBe(false);
+  });
+  it('aplica créditos y marcas guardados por huella', async () => {
+    const dir = await makeLibrary({
+      'c.mp3': makeMp3({ title: 'De música ligera (cover)', artist: 'Canal X' }),
+    });
+    addRootRow(db, dir);
+    await scanner.scanAll();
+    const fp = buildCatalog(db, 's').tracks[0]!.fingerprint;
+    const credit = db.prepare(
+      'INSERT INTO track_credits (fingerprint, position, name, role) VALUES (?, ?, ?, ?)',
+    );
+    credit.run(fp, 0, 'Fulana', 'main');
+    credit.run(fp, 1, 'Soda Stereo', 'original');
+    db.prepare('INSERT INTO track_version (fingerprint, tags) VALUES (?, ?)').run(
+      fp,
+      JSON.stringify(['cover']),
+    );
+    refreshAlbums(db);
+    expect(buildCatalog(db, 's').tracks[0]).toMatchObject({
+      artist: 'Fulana',
+      credits: [
+        { name: 'Fulana', role: 'main' },
+        { name: 'Soda Stereo', role: 'original' },
+      ],
+      versionTags: ['cover'],
+    });
+  });
+
+  it('un álbum corregido reagrupa la canción en su álbum nuevo', async () => {
+    const dir = await makeLibrary({ 'x.mp3': makeMp3({ title: 'x', artist: 'Q', album: 'Viejo' }) });
+    addRootRow(db, dir);
+    await scanner.scanAll();
+    const fp = buildCatalog(db, 's').tracks[0]!.fingerprint;
+    db.prepare(
+      'INSERT INTO track_edits (fingerprint, title, album, album_artist, updated_at) VALUES (?, NULL, ?, ?, 0)',
+    ).run(fp, 'Clásicos', 'Varios');
+    refreshAlbums(db);
+    const cat = buildCatalog(db, 's');
+    const id = albumId('Varios', 'Clásicos');
+    expect(cat.tracks[0]!.albumId).toBe(id);
+    expect(cat.albums).toEqual([expect.objectContaining({ id, title: 'Clásicos', artist: 'Varios' })]);
+  });
+
+  it('manda los álbumes movidos recientes', async () => {
+    db.prepare('INSERT INTO album_moves (old_id, new_id, moved_at) VALUES (?, ?, ?)').run(
+      'a',
+      'b',
+      Date.now(),
+    );
+    db.prepare('INSERT INTO album_moves (old_id, new_id, moved_at) VALUES (?, ?, ?)').run('c', 'd', 0);
+    expect(buildCatalog(db, 's').albumMoves).toEqual({ a: 'b' });
   });
 });

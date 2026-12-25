@@ -1,6 +1,7 @@
 import { randomUUID } from 'node:crypto';
 import type { DatabaseSync } from 'node:sqlite';
 import { albumId } from '@dsmn/shared';
+import { effectiveMeta, loadOverlay } from '../library/overlay.ts';
 import type { TrackMeta } from './readTrack.ts';
 
 export interface ScannedFile {
@@ -109,6 +110,9 @@ export function reconcile(
 }
 
 interface AlbumTrackRow {
+  id: string;
+  fingerprint: string;
+  title: string;
   album_id: string;
   album: string;
   artist: string;
@@ -117,28 +121,41 @@ interface AlbumTrackRow {
   cover_id: string | null;
 }
 
-/** Reconstruye la tabla de álbumes a partir de las canciones. */
+/**
+ * Reconstruye la tabla de álbumes a partir de las canciones, con los arreglos de la biblioteca aplicados: un álbum o
+ * artista corregido (o un alias) cambia el álbum de la canción, así que también se recalcula `tracks.album_id`.
+ */
 export function refreshAlbums(db: DatabaseSync): void {
   const rows = db
     .prepare(
-      `SELECT album_id, album, artist, album_artist, year, cover_id FROM tracks
-       ORDER BY album_id, disc_no IS NULL, disc_no, track_no IS NULL, track_no, title`,
+      `SELECT id, fingerprint, title, album_id, album, artist, album_artist, year, cover_id FROM tracks
+       ORDER BY disc_no IS NULL, disc_no, track_no IS NULL, track_no, title`,
     )
     .all() as unknown as AlbumTrackRow[];
 
+  const overlay = loadOverlay(db);
+  const moveTrack = db.prepare('UPDATE tracks SET album_id = ? WHERE id = ?');
   const albums = new Map<
     string,
     { title: string; artist: string; year: number | null; coverId: string | null }
   >();
   for (const r of rows) {
-    const album = albums.get(r.album_id);
+    const eff = effectiveMeta(
+      {
+        fingerprint: r.fingerprint,
+        title: r.title,
+        artist: r.artist,
+        album: r.album,
+        albumArtist: r.album_artist,
+      },
+      overlay,
+    );
+    const artist = eff.albumArtist ?? eff.artist;
+    const id = albumId(artist, eff.album);
+    if (id !== r.album_id) moveTrack.run(id, r.id);
+    const album = albums.get(id);
     if (!album) {
-      albums.set(r.album_id, {
-        title: r.album,
-        artist: r.album_artist ?? r.artist,
-        year: r.year,
-        coverId: r.cover_id,
-      });
+      albums.set(id, { title: eff.album, artist, year: r.year, coverId: r.cover_id });
       continue;
     }
     if (r.year !== null && (album.year === null || r.year > album.year)) album.year = r.year;

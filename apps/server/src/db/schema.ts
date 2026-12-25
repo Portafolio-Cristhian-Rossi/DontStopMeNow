@@ -130,4 +130,52 @@ export const MIGRATIONS: string[] = [
     created_at INTEGER NOT NULL
   );
   `,
+  // 4: créditos, marcas y arreglos de la biblioteca (por huella, sin tocar los archivos), alias de artistas,
+  // álbumes movidos por un arreglo (para que el celular siga lo marcado) y escuchas. Solo tablas y columnas nuevas.
+  `
+  CREATE TABLE track_edits (
+    fingerprint TEXT PRIMARY KEY,
+    title TEXT,
+    album TEXT,
+    album_artist TEXT,
+    updated_at INTEGER NOT NULL
+  );
+
+  CREATE TABLE track_credits (
+    fingerprint TEXT NOT NULL,
+    position INTEGER NOT NULL,
+    name TEXT NOT NULL,
+    role TEXT NOT NULL CHECK (role IN ('main', 'original', 'remixer', 'featured')),
+    PRIMARY KEY (fingerprint, position)
+  );
+
+  CREATE TABLE track_version (
+    fingerprint TEXT PRIMARY KEY,
+    tags TEXT NOT NULL
+  );
+
+  CREATE TABLE artist_aliases (
+    alias_key TEXT PRIMARY KEY,
+    alias TEXT NOT NULL,
+    artist TEXT NOT NULL
+  );
+
+  CREATE TABLE album_moves (
+    old_id TEXT PRIMARY KEY,
+    new_id TEXT NOT NULL,
+    moved_at INTEGER NOT NULL
+  );
+
+  CREATE TABLE plays (
+    id TEXT PRIMARY KEY,
+    fingerprint TEXT NOT NULL,
+    played_at INTEGER NOT NULL,
+    ms_played INTEGER NOT NULL,
+    source TEXT NOT NULL
+  );
+  CREATE INDEX plays_played_at ON plays (played_at);
+
+  ALTER TABLE yt_items ADD COLUMN credits TEXT;
+  ALTER TABLE yt_items ADD COLUMN version_tags TEXT;
+  `,
 ];
