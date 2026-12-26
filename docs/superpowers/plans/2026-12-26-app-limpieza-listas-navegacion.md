@@ -35,11 +35,13 @@
 ### Task 1: El celular guarda escuchas y fechas de marcado
 
 **Files:**
+
 - Modify: `apps/mobile/src/core/store.ts`
 - Modify: `apps/mobile/src/core/player/controller.ts`
 - Test: `apps/mobile/test/store.test.ts`, `apps/mobile/test/player.test.ts`
 
 **Interfaces:**
+
 - Produces:
   - `new LocalStore(db: SqlDb, now: () => number = Date.now)`
   - `store.recordPlay(trackId: string, at: number): void` — guarda la mayor fecha por canción (tabla `plays (track_id TEXT PRIMARY KEY, last_played_at INTEGER NOT NULL)`).
@@ -57,7 +59,12 @@ it('guarda la última escucha de cada canción', () => {
   store.recordPlay('t1', 1000);
   store.recordPlay('t1', 500);
   store.recordPlay('t2', 2000);
-  expect(store.lastPlays()).toEqual(new Map([['t1', 1000], ['t2', 2000]]));
+  expect(store.lastPlays()).toEqual(
+    new Map([
+      ['t1', 1000],
+      ['t2', 2000],
+    ]),
+  );
 });
 
 it('marcar guarda la fecha y podar no la reinicia', () => {
@@ -65,8 +72,16 @@ it('marcar guarda la fecha y podar no la reinicia', () => {
   const store = new LocalStore(sqliteDb(), () => now);
   store.setSelected({ kind: 'album', id: 'al1' }, true);
   now = 5000;
-  store.replaceSelection([{ kind: 'album', id: 'al1' }, { kind: 'playlist', id: 'p1' }]);
-  expect(store.selectionMarks()).toEqual(new Map([['album:al1', 1000], ['playlist:p1', 5000]]));
+  store.replaceSelection([
+    { kind: 'album', id: 'al1' },
+    { kind: 'playlist', id: 'p1' },
+  ]);
+  expect(store.selectionMarks()).toEqual(
+    new Map([
+      ['album:al1', 1000],
+      ['playlist:p1', 5000],
+    ]),
+  );
 });
 
 it('lo marcado antes de esta versión toma la fecha de la actualización', () => {
@@ -96,21 +111,36 @@ Expected: FAIL (`recordPlay`/`selectionMarks` no existen).
 ### Task 2: La regla de limpieza
 
 **Files:**
+
 - Create: `apps/mobile/src/core/cleanup.ts`
 - Test: `apps/mobile/test/cleanup.test.ts`
 
 **Interfaces:**
+
 - Consumes: `Selection` (`@dsmn/shared`), mapas de Task 1.
 - Produces:
 
 ```ts
 export const CLEANUP_DAYS = [30, 60, 90, 180] as const;
-export interface CleanupSettings { days: number | null; includePlaylists: boolean }
+export interface CleanupSettings {
+  days: number | null;
+  includePlaylists: boolean;
+}
 export const DEFAULT_CLEANUP: CleanupSettings = { days: null, includePlaylists: false };
-export interface CleanupEntry { kind: 'album' | 'playlist'; id: string; name: string; removedAt: number }
+export interface CleanupEntry {
+  kind: 'album' | 'playlist';
+  id: string;
+  name: string;
+  removedAt: number;
+}
 export interface CleanupInput {
-  catalog: Catalog; selection: Selection[]; marks: Map<string, number>; lastPlays: Map<string, number>;
-  settings: CleanupSettings; now: number; protectedTrackIds: Set<string>;
+  catalog: Catalog;
+  selection: Selection[];
+  marks: Map<string, number>;
+  lastPlays: Map<string, number>;
+  settings: CleanupSettings;
+  now: number;
+  protectedTrackIds: Set<string>;
 }
 /** Lo que hay que desmarcar, con nombre (título del álbum o nombre de la lista) y removedAt = now. */
 export function planCleanup(input: CleanupInput): CleanupEntry[];
@@ -143,10 +173,12 @@ Expected: FAIL (módulo no existe).
 ### Task 3: La sincronización aplica la limpieza y la recuerda
 
 **Files:**
+
 - Modify: `apps/mobile/src/core/store.ts`, `apps/mobile/src/core/syncEngine.ts`
 - Test: `apps/mobile/test/syncEngine.test.ts`, `apps/mobile/test/store.test.ts`
 
 **Interfaces:**
+
 - Consumes: `planCleanup`, `CleanupSettings`, `CleanupEntry`, `DEFAULT_CLEANUP` (Task 2); `lastPlays`, `selectionMarks` (Task 1).
 - Produces:
   - `store.getCleanupSettings(): CleanupSettings` / `store.setCleanupSettings(s: CleanupSettings): void` (setting `cleanup`, JSON).
@@ -180,11 +212,13 @@ Expected: PASS (los tests viejos de `runSync` usan `toMatchObject`, no se rompen
 ### Task 4: La limpieza en la app: Ajustes y aviso
 
 **Files:**
+
 - Modify: `apps/mobile/src/state/AppContext.tsx`, `apps/mobile/app/(tabs)/ajustes.tsx`, `apps/mobile/app/(tabs)/_layout.tsx`, `apps/mobile/src/core/text.ts`
 - Create: `apps/mobile/src/components/CleanupNotice.tsx`
 - Test: `apps/mobile/test/text.test.ts`
 
 **Interfaces:**
+
 - Consumes: Task 3.
 - Produces en `AppValue`: `cleanup: CleanupSettings`, `setCleanup(s: CleanupSettings): void`, `cleanupHistory: CleanupEntry[]`, `remark(entries: CleanupEntry[]): void` (marca cada una de nuevo y la saca del historial).
 - `cleanupNotice(entries: CleanupEntry[], days: number): string` en `text.ts`.
@@ -193,9 +227,12 @@ Expected: PASS (los tests viejos de `runSync` usan `toMatchObject`, no se rompen
 
 ```ts
 expect(cleanupNotice([album('Disco')], 60)).toBe('Se quitó «Disco»: no lo escuchabas hace 60 días');
-expect(cleanupNotice([album('A'), album('B'), list('L')], 30))
-  .toBe('Se quitaron 2 álbumes y 1 lista que no escuchabas hace 30 días');
-expect(cleanupNotice([list('L1'), list('L2')], 90)).toBe('Se quitaron 2 listas que no escuchabas hace 90 días');
+expect(cleanupNotice([album('A'), album('B'), list('L')], 30)).toBe(
+  'Se quitaron 2 álbumes y 1 lista que no escuchabas hace 30 días',
+);
+expect(cleanupNotice([list('L1'), list('L2')], 90)).toBe(
+  'Se quitaron 2 listas que no escuchabas hace 90 días',
+);
 ```
 
 - [ ] **Step 2: Correr y ver que fallan** — `npx vitest run --project mobile apps/mobile/test/text.test.ts` → FAIL.
@@ -217,11 +254,13 @@ expect(cleanupNotice([list('L1'), list('L2')], 90)).toBe('Se quitaron 2 listas q
 ### Task 5: Movimiento base y transiciones
 
 **Files:**
+
 - Create: `apps/mobile/src/ui/motion.ts`, `apps/mobile/src/ui/PressableScale.tsx`
 - Modify: `apps/mobile/app/_layout.tsx`, `apps/mobile/src/components/TrackActions.tsx`, `apps/mobile/src/components/CleanupNotice.tsx`, `apps/mobile/src/components/TrackRow.tsx`, `apps/mobile/src/ui/Button.tsx` (o donde viva `Button`)
 - Test: ninguno (UI); verificación por typecheck, lint y bundle.
 
 **Interfaces:**
+
 - Produces:
   - `useReduceMotion(): boolean` — lee `AccessibilityInfo.isReduceMotionEnabled()` y escucha `reduceMotionChanged`.
   - `animateLayout(reduce: boolean): void` — `LayoutAnimation.configureNext(LayoutAnimation.Presets.easeInEaseOut)` salvo con `reduce`.
@@ -239,10 +278,12 @@ expect(cleanupNotice([list('L1'), list('L2')], 90)).toBe('Se quitaron 2 listas q
 ### Task 6: Agregar a lista desde álbum y reproductor, y navegación nueva
 
 **Files:**
+
 - Modify: `apps/mobile/src/core/library.ts`, `apps/mobile/src/components/TrackActions.tsx`, `apps/mobile/app/album/[id].tsx`, `apps/mobile/app/reproductor.tsx`, `apps/mobile/app/previa/[kind]/[id].tsx`
 - Test: `apps/mobile/test/library.test.ts`
 
 **Interfaces:**
+
 - Produces en `library.ts`:
   - `artistPageFor(track: Track, view: LibraryView): string | null` — la lógica que hoy es `artistOf` en `TrackActions.tsx` (que pasa a usarla).
   - `moreFromArtist(view: LibraryView, album: Album): Album[]` — otros álbumes descargados cuyo `artist` coincide por `normalizeKey`, sin el propio, ordenados por año (nulos al final) y título.
@@ -267,11 +308,13 @@ expect(cleanupNotice([list('L1'), list('L2')], 90)).toBe('Se quitaron 2 listas q
 ### Task 7: Elegir varias canciones
 
 **Files:**
+
 - Create: `apps/mobile/src/state/usePicker.ts`, `apps/mobile/src/components/PickBar.tsx`
 - Modify: `apps/mobile/src/components/TrackRow.tsx`, `apps/mobile/src/components/TrackActions.tsx`, `apps/mobile/app/(tabs)/index.tsx`, `apps/mobile/app/album/[id].tsx`, `apps/mobile/app/artista/[name].tsx`, `apps/mobile/app/lista/[id].tsx`
 - Test: `apps/mobile/test/picker.test.ts`
 
 **Interfaces:**
+
 - Produces:
   - `togglePicked(ids: string[], id: string): string[]` (exportada de `usePicker.ts`, pura): agrega al final o quita, sin duplicados.
   - `usePicker(): { picking: boolean; picked: string[]; start(firstId: string): void; toggle(id: string): void; clear(): void }`.
@@ -291,11 +334,13 @@ expect(cleanupNotice([list('L1'), list('L2')], 90)).toBe('Se quitaron 2 listas q
 ### Task 8: "Agregar canciones" dentro de una lista
 
 **Files:**
+
 - Modify: `apps/mobile/src/core/library.ts`, `apps/mobile/app/lista/[id].tsx`
 - Create: `apps/mobile/src/components/AddSongsSheet.tsx`
 - Test: `apps/mobile/test/library.test.ts`
 
 **Interfaces:**
+
 - Produces: `searchTracks(catalog: Catalog, query: string, exclude: Set<string>, limit = 200): Track[]` — busca en toda la música de la compu (no solo lo descargado) por título, artista y álbum con `searchKey`; consulta vacía → `[]`; una por huella (`fingerprint`); saca las que ya están en la lista (`exclude` son ids de la lista, y se excluye por huella); orden: primero las que empiezan por la consulta en el título, después el resto, cada grupo por título.
 - `AddSongsSheet({ playlistId, onClose })`: hoja con buscador ("Buscar en la música de la compu"), filas con círculo para marcar, botón "Agregar (N)" que llama `addToPlaylist(playlistId, ids)` y cierra. Texto con consulta vacía: "Escribí para buscar". Si la lista está marcada para bajar, debajo del botón: "Se bajan en la próxima sincronización".
 - En `lista/[id].tsx`, solo en listas propias (`type === 'manual'`, no Favoritas ni de carpeta): botón "Agregar canciones" arriba, y en el estado vacío reemplaza el texto actual por ese botón.
@@ -315,10 +360,12 @@ expect(cleanupNotice([list('L1'), list('L2')], 90)).toBe('Se quitaron 2 listas q
 ### Task 9: Filas que entran y salen suaves
 
 **Files:**
+
 - Modify: `apps/mobile/app/lista/[id].tsx`, `apps/mobile/src/components/QueueSheet.tsx`, `apps/mobile/src/components/PickBar.tsx`, `apps/mobile/app/(tabs)/listas.tsx`
 - Test: ninguno (UI).
 
 **Interfaces:**
+
 - Consumes: `animateLayout`, `useReduceMotion` (Task 5).
 - Llamar `animateLayout(reduce)` justo antes de cada cambio que agrega, quita o mueve filas: quitar de la lista, agregar canciones (Task 8), subir/bajar/quitar en la cola, crear o borrar una lista, y aparecer o desaparecer la `PickBar`.
 

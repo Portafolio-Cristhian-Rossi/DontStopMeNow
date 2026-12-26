@@ -52,11 +52,13 @@ créditos en títulos de YouTube es otra función pura compartida.
 ### Task 1: Detección de créditos en títulos de YouTube (shared)
 
 **Files:**
+
 - Create: `packages/shared/src/credits.ts`
 - Modify: `packages/shared/src/schemas.ts`, `packages/shared/src/index.ts`
 - Test: `packages/shared/test/credits.test.ts`
 
 **Interfaces:**
+
 - Produces:
   - `CreditRoleSchema = z.enum(['main', 'original', 'remixer', 'featured'])`, `type CreditRole`
   - `CreditSchema = z.object({ name: z.string().trim().min(1).max(200), role: CreditRoleSchema })`,
@@ -78,19 +80,19 @@ créditos en títulos de YouTube es otra función pura compartida.
 `describe('detectCredits')` con un `it` por caso. Se comparan `credits` (en este orden), `versionTags` y
 `official`:
 
-| title | channel | credits | versionTags | official |
-|---|---|---|---|---|
-| `Soda Stereo - Persiana Americana (Official Video)` | `SodaStereoVEVO` | `[main Soda Stereo]` | `[]` | true |
-| `Persiana Americana` | `Soda Stereo - Topic` | `[main Soda Stereo]` | `[]` | true |
-| `Soda Stereo - Persiana Americana (DJ Kolo Remix)` | `Remixes Club` | `[main Soda Stereo, remixer DJ Kolo]` | `['remix']` | false |
-| `Soda Stereo - Persiana Americana (Remix)` | `Remixes Club` | `[main Soda Stereo]` | `['remix']` | false |
-| `Persiana Americana (Soda Stereo cover)` | `Fulana` | `[main Fulana, original Soda Stereo]` | `['cover']` | false |
-| `Fulana - De música ligera (cover de Soda Stereo)` | `Fulana Music` | `[main Fulana, original Soda Stereo]` | `['cover']` | false |
-| `Fulana - Zombie (Cover)` | `Fulana` | `[main Fulana]` | `['cover']` | true |
-| `Daft Punk - Get Lucky (feat. Pharrell Williams)` | `Daft Punk` | `[main Daft Punk, featured Pharrell Williams]` | `[]` | true |
-| `Daft Punk - Get Lucky ft. Pharrell Williams (Remix)` | `x` | `[main Daft Punk, featured Pharrell Williams]` | `['remix']` | false |
-| `Persiana Americana (sped up)` | `7clouds Rock` | `[main 7clouds Rock]` | `['sped up']` | false |
-| `残酷な天使のテーゼ` | null | `[]` | `[]` | false |
+| title                                                 | channel               | credits                                        | versionTags   | official |
+| ----------------------------------------------------- | --------------------- | ---------------------------------------------- | ------------- | -------- |
+| `Soda Stereo - Persiana Americana (Official Video)`   | `SodaStereoVEVO`      | `[main Soda Stereo]`                           | `[]`          | true     |
+| `Persiana Americana`                                  | `Soda Stereo - Topic` | `[main Soda Stereo]`                           | `[]`          | true     |
+| `Soda Stereo - Persiana Americana (DJ Kolo Remix)`    | `Remixes Club`        | `[main Soda Stereo, remixer DJ Kolo]`          | `['remix']`   | false    |
+| `Soda Stereo - Persiana Americana (Remix)`            | `Remixes Club`        | `[main Soda Stereo]`                           | `['remix']`   | false    |
+| `Persiana Americana (Soda Stereo cover)`              | `Fulana`              | `[main Fulana, original Soda Stereo]`          | `['cover']`   | false    |
+| `Fulana - De música ligera (cover de Soda Stereo)`    | `Fulana Music`        | `[main Fulana, original Soda Stereo]`          | `['cover']`   | false    |
+| `Fulana - Zombie (Cover)`                             | `Fulana`              | `[main Fulana]`                                | `['cover']`   | true     |
+| `Daft Punk - Get Lucky (feat. Pharrell Williams)`     | `Daft Punk`           | `[main Daft Punk, featured Pharrell Williams]` | `[]`          | true     |
+| `Daft Punk - Get Lucky ft. Pharrell Williams (Remix)` | `x`                   | `[main Daft Punk, featured Pharrell Williams]` | `['remix']`   | false    |
+| `Persiana Americana (sped up)`                        | `7clouds Rock`        | `[main 7clouds Rock]`                          | `['sped up']` | false    |
+| `残酷な天使のテーゼ`                                  | null                  | `[]`                                           | `[]`          | false    |
 
 Los nombres conservan mayúsculas y tildes tal como vienen en el título. No se usa el texto plegado de
 `parseSongTitle`.
@@ -105,16 +107,19 @@ Expected: FAIL, `detectCredits` no existe.
 `versionTags` sale de `parseSongTitle(title, channel).tags`, filtrado a `KNOWN_VERSION_TAGS`.
 
 Artista principal:
+
 1. "Artista - Canción" en el título;
 2. si no, el canal sin " - Topic", "VEVO" ni " Official" (misma limpieza que `artistFromChannel`, pero sin
    plegar).
 
 Créditos extra, buscados en los grupos `(…)` y `[…]` y en el resto del nombre:
+
 - `(X Remix)`: X como remixer, si X no está vacío;
 - `(X cover)`, `(cover de X)` o `(cover by X)`: X como original;
 - `feat./ft./featuring Y`: Y como featured, cortando en `(` o al final.
 
 `official`:
+
 - canal que termina en " - Topic";
 - o canal que termina en "VEVO";
 - o canal (limpio) igual al principal según `normalizeKey`;
@@ -139,10 +144,12 @@ git commit -m "feat: detección de créditos y versiones en títulos de youtube"
 ### Task 2: Vista previa con créditos, "Oficial" y versiones desmarcadas (shared + server)
 
 **Files:**
+
 - Modify: `packages/shared/src/schemas.ts`, `packages/shared/src/dedupe.ts`
 - Test: `packages/shared/test/dedupe.test.ts`, `apps/server/test/http/downloads.test.ts`
 
 **Interfaces:**
+
 - Consumes: `detectCredits`, `KNOWN_VERSION_TAGS` (Task 1).
 - Produces:
   - `AnalyzedEntrySchema` suma `credits: z.array(CreditSchema).default([])` y
@@ -153,6 +160,7 @@ git commit -m "feat: detección de créditos y versiones en títulos de youtube"
 - [ ] **Step 1: Write the failing tests**
 
 En `dedupe.test.ts`:
+
 - `analyzeEntries` con `Soda Stereo - Persiana Americana (DJ Kolo Remix)` da `selected === false`,
   `credits[1].role === 'remixer'` y `official === false`;
 - con `Soda Stereo - Persiana Americana` (canal `Soda Stereo`) da `selected === true` y `official === true`;
@@ -190,6 +198,7 @@ git commit -m "feat: la vista previa de descarga trae créditos y desmarca las v
 ### Task 3: Capa de arreglos en el servidor y catálogo con créditos
 
 **Files:**
+
 - Create: `apps/server/src/library/overlay.ts`
 - Modify: `apps/server/src/db/schema.ts`, `apps/server/src/scan/reconcile.ts` (`refreshAlbums`),
   `apps/server/src/library/catalog.ts`, `packages/shared/src/schemas.ts`
@@ -197,6 +206,7 @@ git commit -m "feat: la vista previa de descarga trae créditos y desmarca las v
   `apps/server/test/db.test.ts`
 
 **Interfaces:**
+
 - Produces:
   - `MIGRATIONS[4]`:
     - `track_edits (fingerprint TEXT PRIMARY KEY, title TEXT, album TEXT, album_artist TEXT, updated_at INTEGER NOT NULL)`
@@ -222,12 +232,14 @@ git commit -m "feat: la vista previa de descarga trae créditos y desmarca las v
 - [ ] **Step 1: Write the failing tests**
 
 `overlay.test.ts`:
+
 - `resolveArtist` con alias `7clouds Rock → Soda Stereo` resuelve `'7CLOUDS ROCK'` a `'Soda Stereo'`;
 - con A→B y B→A devuelve uno de los dos sin colgarse;
 - `effectiveMeta` sin arreglos devuelve los datos de la etiqueta y `credits: [{ name: artist, role: 'main' }]`;
 - con `track_edits.album = 'Clásicos'` devuelve ese álbum.
 
 `catalog.test.ts`:
+
 - después de guardar créditos `[main Fulana, original Soda Stereo]` y la marca `['cover']` para la huella de
   una canción, `buildCatalog` devuelve esa canción con `artist: 'Fulana'`, los créditos y `versionTags`;
 - con `track_edits.album` y `album_artist` puestos, después de `refreshAlbums` la canción tiene el `albumId`
@@ -245,12 +257,14 @@ Expected: FAIL.
 `overlay.ts` con lo de arriba.
 
 `refreshAlbums`:
+
 - carga el overlay una vez;
 - recalcula `tracks.album_id` de cada canción con `albumId(eff.albumArtist ?? eff.artist, eff.album)`
   (solo hace `UPDATE` si cambió);
 - arma los álbumes con los datos efectivos.
 
 `buildCatalog`:
+
 - usa `effectiveMeta` para `title`, `artist`, `credits` y `versionTags`;
 - manda `albumMoves` con las filas de `album_moves` de los últimos 90 días (`moved_at`).
 
@@ -271,11 +285,13 @@ git commit -m "feat: créditos, marcas y arreglos de la biblioteca guardados apa
 ### Task 4: Editar datos, unir artistas y exportar arreglos (server)
 
 **Files:**
+
 - Create: `apps/server/src/library/edits.ts`
 - Modify: `apps/server/src/http/adminRoutes.ts`, `packages/shared/src/schemas.ts`
 - Test: `apps/server/test/library/edits.test.ts`, `apps/server/test/http/admin.test.ts`
 
 **Interfaces:**
+
 - Consumes: `Overlay`, tablas de la Task 3, `refreshAlbums`, `bumpRevision(db, bus)`.
 - Produces:
   - `EditTracksRequestSchema = z.object({ trackIds: z.array(z.string()).min(1), title: z.string().trim().min(1).optional(), album: z.string().trim().min(1).optional(), albumArtist: z.string().trim().min(1).nullable().optional(), credits: z.array(CreditSchema).min(1).optional(), versionTags: z.array(z.string()).optional() })`.
@@ -299,6 +315,7 @@ git commit -m "feat: créditos, marcas y arreglos de la biblioteca guardados apa
 - [ ] **Step 1: Write the failing tests**
 
 `edits.test.ts`:
+
 - editar el álbum de las dos canciones de un álbum crea una fila en `album_moves` del id viejo al nuevo;
 - editar el álbum de una sola de dos canciones no crea ninguna;
 - `setAlias('Soda Stereo', 'soda stereo')` tira error;
@@ -313,7 +330,7 @@ Run: `npx vitest run apps/server/test/library/edits.test.ts apps/server/test/htt
 Expected: FAIL.
 
 - [ ] **Step 3: Implement** según las interfaces de arriba. Cada operación va en una transacción
-  (`BEGIN`/`COMMIT`/`ROLLBACK`, como `reconcile`).
+      (`BEGIN`/`COMMIT`/`ROLLBACK`, como `reconcile`).
 
 - [ ] **Step 4: Run tests to verify they pass**
 
@@ -332,11 +349,13 @@ git commit -m "feat: editar datos de canciones, unir artistas y exportar los arr
 ### Task 5: Créditos al bajar y búsqueda en YouTube (server)
 
 **Files:**
+
 - Modify: `apps/server/src/downloads/queue.ts`, `apps/server/src/downloads/store.ts`,
   `apps/server/src/downloads/routes.ts`, `apps/server/src/downloads/ytdlp.ts`, `packages/shared/src/schemas.ts`
 - Test: `apps/server/test/downloads/queue.test.ts`, `apps/server/test/http/downloads.test.ts`
 
 **Interfaces:**
+
 - Consumes: `EnqueueRequest.items[].credits/versionTags` (Task 2), tablas `track_credits`/`track_version` y
   columnas `yt_items.credits/version_tags` (Task 3).
 - Produces:
@@ -355,6 +374,7 @@ git commit -m "feat: editar datos de canciones, unir artistas y exportar los arr
 - [ ] **Step 1: Write the failing tests**
 
 `queue.test.ts`, con el yt-dlp falso de `test/helpers/fakeYtDlp.ts`:
+
 - un trabajo con un ítem con `credits: [main Fulana, original Soda Stereo]` deja, al terminar, esas filas en
   `track_credits` para la huella del archivo escaneado;
 - si esa huella ya tenía créditos, no los pisa;
@@ -369,7 +389,7 @@ Run: `npx vitest run apps/server/test/downloads apps/server/test/http/downloads.
 Expected: FAIL.
 
 - [ ] **Step 3: Implement** según las interfaces de arriba. Hay que agregar `search` al falso de
-  `test/helpers/fakeYtDlp.ts`.
+      `test/helpers/fakeYtDlp.ts`.
 
 - [ ] **Step 4: Run tests to verify they pass**
 
@@ -388,6 +408,7 @@ git commit -m "feat: créditos detectados al bajar y búsqueda en youtube"
 ### Task 6: Registro de escuchas (shared + server)
 
 **Files:**
+
 - Create: `packages/shared/src/plays.ts`, `apps/server/src/library/plays.ts`
 - Modify: `apps/server/src/http/adminRoutes.ts`, `apps/server/src/http/deviceRoutes.ts`,
   `packages/shared/src/schemas.ts`, `packages/shared/src/index.ts`
@@ -395,6 +416,7 @@ git commit -m "feat: créditos detectados al bajar y búsqueda en youtube"
   `apps/server/test/http/admin.test.ts`
 
 **Interfaces:**
+
 - Produces:
   - `playThresholdMs(durationMs: number): number` = `Math.min(30_000, durationMs / 2)`. Con duración 0 da
     30 000.
@@ -412,6 +434,7 @@ git commit -m "feat: créditos detectados al bajar y búsqueda en youtube"
 - [ ] **Step 1: Write the failing tests**
 
 `plays.test.ts`:
+
 - 31 s sonando de una canción de 200 s y después cambiar de canción emite una escucha con
   `msPlayed ≈ 31000`;
 - 10 s sonando no emite nada;
@@ -444,11 +467,13 @@ git commit -m "feat: registro de escuchas para las estadísticas"
 ### Task 7: Agrupación por artista compartida (shared)
 
 **Files:**
+
 - Create: `packages/shared/src/artists.ts`
 - Modify: `packages/shared/src/index.ts`
 - Test: `packages/shared/test/artists.test.ts`
 
 **Interfaces:**
+
 - Consumes: `Track.credits`, `Track.versionTags` (Task 1) y `VARIOUS_ARTISTS`.
 - Produces:
   - `interface ArtistSections { songs: string[]; remixes: string[]; versions: string[]; covers: string[]; appearsIn: string[] }`
@@ -459,6 +484,7 @@ git commit -m "feat: registro de escuchas para las estadísticas"
     `localeCompare(…, 'es')`.
 
 **Reglas:**
+
 - Créditos de una canción: `track.credits ?? [{ name: track.artist, role: 'main' }]`.
 - Si el álbum no es de "Varios artistas", su artista también cuenta como `main` de cada canción.
 - Secciones, según la tabla del spec:
@@ -475,6 +501,7 @@ git commit -m "feat: registro de escuchas para las estadísticas"
 
 Con el catálogo de ejemplo (Soda Stereo con dos canciones propias, un remix por DJ Kolo, un cover de Fulana con
 original Soda Stereo y una canción de Daft Punk feat. Pharrell):
+
 - Soda Stereo tiene `songs.length === 2`, `remixes.length === 1` y `versions.length === 1`;
 - Fulana tiene `covers.length === 1`;
 - DJ Kolo y Pharrell Williams solo tienen `appearsIn`;
@@ -506,6 +533,7 @@ git commit -m "feat: agrupación por artista con remixes, covers y apariciones"
 ### Task 8: Web — página de artista, unir artistas, editar datos y respaldo
 
 **Files:**
+
 - Create: `apps/web/src/pages/ArtistPage.tsx`, `apps/web/src/components/EditTracksDialog.tsx`,
   `apps/web/src/components/VersionBadges.tsx`
 - Modify: `apps/web/src/App.tsx` (ruta `biblioteca/artistas/:name`), `apps/web/src/pages/ArtistsPage.tsx`,
@@ -514,6 +542,7 @@ git commit -m "feat: agrupación por artista con remixes, covers y apariciones"
 - Test: `apps/web/test/artist.test.tsx`, `apps/web/test/editTracks.test.tsx`, `apps/web/test/library.test.tsx`
 
 **Interfaces:**
+
 - Consumes: `buildArtistIndex` (Task 7); rutas de la Task 4.
 - Produces:
   - En `api`: `editTracks(req)`, `setAlias(alias, artist)`, `removeAlias(alias)`, `exportEdits()`,
@@ -525,6 +554,7 @@ git commit -m "feat: agrupación por artista con remixes, covers y apariciones"
     - si hay `remixer`, "remix de {remixer}".
 
 **Pantallas:**
+
 - `ArtistsPage`:
   - lista `buildArtistIndex`;
   - cada fila enlaza a `/biblioteca/artistas/:name` (nombre codificado con `encodeURIComponent`);
@@ -552,12 +582,14 @@ git commit -m "feat: agrupación por artista con remixes, covers y apariciones"
 - [ ] **Step 1: Write the failing tests**
 
 `artist.test.tsx`, con el catálogo de ejemplo de la Task 7 servido por el mock de `test/utils.tsx`:
+
 - `/biblioteca/artistas/Soda%20Stereo` muestra los encabezados "Canciones", "Remixes" y "Versiones de otros",
   y no muestra "Covers";
 - "Unir con…" → elegir "Fulana" llama `PUT /api/admin/artists/aliases` con
   `{ alias: 'Soda Stereo', artist: 'Fulana' }`.
 
 `editTracks.test.tsx`:
+
 - con dos canciones seleccionadas, el campo título está deshabilitado;
 - cambiar solo el álbum manda `{ trackIds: [a, b], album: 'Clásicos' }`, sin otras claves.
 
@@ -587,6 +619,7 @@ git commit -m "feat: página de artista, unir artistas y editar datos en la web"
 ### Task 9: Web — descargas con créditos, búsqueda, escuchas y listas
 
 **Files:**
+
 - Modify: `apps/web/src/components/PreviewTable.tsx`, `apps/web/src/pages/DownloadPage.tsx`,
   `apps/web/src/api/client.ts`, `apps/web/src/player/PlayerContext.tsx` (o donde se crea el `Player`),
   `apps/web/src/styles.css`
@@ -594,12 +627,14 @@ git commit -m "feat: página de artista, unir artistas y editar datos en la web"
   `apps/web/test/addToPlaylist.test.tsx`
 
 **Interfaces:**
+
 - Consumes: `AnalyzedEntry.credits/official` (Task 2), `POST /api/admin/downloads/search` (Task 5),
   `PlayTracker` y `POST /api/admin/plays` (Task 6).
 - Produces:
   - En `api`: `search(query) => Preview` y `recordPlay(req: PlayRequest)`.
 
 **Cambios:**
+
 - `PreviewTable`:
   - chip "Oficial" cuando `official`, y `VersionBadges` de la Task 8 con los créditos de la entrada;
   - un botón "Créditos" por fila abre un editor en línea igual a la parte de créditos de `EditTracksDialog`
@@ -625,6 +660,7 @@ git commit -m "feat: página de artista, unir artistas y editar datos en la web"
 - [ ] **Step 1: Write the failing tests**
 
 `download.test.tsx`:
+
 - una vista previa con un remix muestra la fila desmarcada y el chip "Remix";
 - una entrada `official` muestra "Oficial";
 - buscar "persiana" llama `POST /api/admin/downloads/search` con `{ query: 'persiana' }` y muestra los
@@ -659,6 +695,7 @@ git commit -m "feat: búsqueda en youtube, créditos en la vista previa y regist
 ### Task 10: App — secciones del artista, marcas, álbumes movidos y escuchas
 
 **Files:**
+
 - Modify: `apps/mobile/src/core/library.ts`, `apps/mobile/app/artista/[name].tsx`,
   `apps/mobile/src/components/TrackRow.tsx`,
   `apps/mobile/src/core/pending.ts`, `apps/mobile/src/core/http.ts`, `apps/mobile/src/core/store.ts`,
@@ -667,6 +704,7 @@ git commit -m "feat: búsqueda en youtube, créditos en la vista previa y regist
   `apps/mobile/test/player.test.ts`
 
 **Interfaces:**
+
 - Consumes: `buildArtistIndex` (Task 7), `Catalog.albumMoves` (Task 3), `PlayTracker` y `POST /api/plays`
   (Task 6).
 - Produces:
@@ -682,6 +720,7 @@ git commit -m "feat: búsqueda en youtube, créditos en la vista previa y regist
     (`usePreview`) no pasa por el controller, así que no cuenta.
 
 **Pantallas:**
+
 - `artista/[name].tsx`:
   - las secciones con los mismos títulos que la web, cada una con su `TrackRow` y un botón de reproducir;
   - Reproducir y Aleatorio usan `playIds`;
@@ -732,6 +771,7 @@ Expected: todo limpio.
 
 Agregar temporalmente `dsmn-server-prueba` a `.claude/launch.json`, compilar la web y levantarlo. En el
 navegador del panel:
+
 1. buscar "persiana americana" y ver los oficiales primero y los remixes desmarcados;
 2. bajar un cover, completar el original y comprobar que aparece en la página de los dos artistas;
 3. unir dos artistas y separarlos;

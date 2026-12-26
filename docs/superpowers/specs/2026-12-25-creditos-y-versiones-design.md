@@ -87,13 +87,13 @@ selección por canciones.
 (`buildArtists` en la app, el equivalente en la web) pasa a una función pura compartida que reparte cada
 canción en secciones:
 
-| Sección en la página del artista | Qué entra |
-|---|---|
-| Canciones | es `main` y la canción no tiene marca `remix` ni `cover` |
-| Remixes | es `main` u `original` de una canción con marca `remix` |
-| Versiones de otros | es `original` de una canción con marca `cover` |
-| Covers | es `main` de una canción con marca `cover` |
-| Aparece en | es `featured` o `remixer` |
+| Sección en la página del artista | Qué entra                                                |
+| -------------------------------- | -------------------------------------------------------- |
+| Canciones                        | es `main` y la canción no tiene marca `remix` ni `cover` |
+| Remixes                          | es `main` u `original` de una canción con marca `remix`  |
+| Versiones de otros               | es `original` de una canción con marca `cover`           |
+| Covers                           | es `main` de una canción con marca `cover`               |
+| Aparece en                       | es `featured` o `remixer`                                |
 
 Una sección vacía no se muestra. "Reproducir" y "Aleatorio" del artista usan Canciones más Covers. Las otras
 secciones tienen su propio botón de reproducir.
