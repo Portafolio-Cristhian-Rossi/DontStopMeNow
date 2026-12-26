@@ -1,5 +1,6 @@
 import { DatabaseSync } from 'node:sqlite';
 import { describe, expect, it } from 'vitest';
+import { DEFAULT_CLEANUP } from '../src/core/cleanup.ts';
 import { LocalStore } from '../src/core/store.ts';
 import { makeCatalog, sqliteDb } from './helpers.ts';
 
@@ -202,6 +203,24 @@ describe('LocalStore', () => {
       expect(store.selectionMarks()).toEqual(new Map([['album:al1', 7777]]));
       // Abrir de nuevo no la vuelve a cambiar.
       expect(new LocalStore(sqliteDb(db), () => 9999).selectionMarks().get('album:al1')).toBe(7777);
+    });
+    it('la limpieza arranca apagada y guarda lo elegido', () => {
+      const store = new LocalStore(sqliteDb());
+      expect(store.getCleanupSettings()).toEqual(DEFAULT_CLEANUP);
+      store.setCleanupSettings({ days: 90, includePlaylists: true });
+      expect(store.getCleanupSettings()).toEqual({ days: 90, includePlaylists: true });
+    });
+
+    it('el historial guarda los últimos 20, el más reciente primero, y se puede olvidar uno', () => {
+      const store = new LocalStore(sqliteDb());
+      for (let i = 0; i < 25; i++) {
+        store.addCleanupHistory([{ kind: 'album', id: `a${i}`, name: `A${i}`, removedAt: i }]);
+      }
+      const history = store.cleanupHistory();
+      expect(history).toHaveLength(20);
+      expect(history[0]?.id).toBe('a24');
+      store.forgetCleanup('album', 'a24');
+      expect(store.cleanupHistory()[0]?.id).toBe('a23');
     });
   });
 });

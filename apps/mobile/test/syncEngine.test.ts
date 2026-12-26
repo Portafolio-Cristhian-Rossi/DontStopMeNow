@@ -30,14 +30,15 @@ function setup(
     authHeaders: () => ({ Authorization: 'Bearer tok' }),
     applyChange: vi.fn(async () => {}),
   };
-  const store = new LocalStore(sqliteDb());
+  const clock = { now: 0 };
+  const store = new LocalStore(sqliteDb(), () => clock.now);
   const files = memoryFiles(opts.free);
   const contents = new Map(Object.entries(data).map(([id, d]) => [URL(id), d]));
   const downloader = fakeDownloader(files, contents, opts.behave);
   const sleep = vi.fn(async (_ms: number) => {});
   const run = (extra: Partial<Parameters<typeof runSync>[0]> = {}) =>
     runSync({ client, store, files, downloader, sleep, ...extra });
-  return { catalog, client, store, files, downloader, sleep, run, data };
+  return { catalog, client, store, files, downloader, sleep, run, data, clock };
 }
 
 describe('runSync', () => {
@@ -326,5 +327,51 @@ describe('runSync con cambios hechos en el celular', () => {
     await expect(s.run()).rejects.toBeInstanceOf(ServerUnreachableError);
     expect(s.client.catalog).not.toHaveBeenCalled();
     expect(s.store.getPending()).toHaveLength(1);
+  });
+});
+
+describe('runSync: limpieza automática', () => {
+  const DAY = 86_400_000;
+
+  async function cleanedAfterAMonth() {
+    const s = setup();
+    s.store.setSelected({ kind: 'album', id: 'al1' }, true);
+    await s.run();
+    s.store.setCleanupSettings({ days: 30, includePlaylists: false });
+    const report = await s.run({ now: () => 31 * DAY });
+    return { s, report };
+  }
+
+  it('quita lo que no se escucha y borra sus archivos en la misma sincronización', async () => {
+    const { s, report } = await cleanedAfterAMonth();
+    expect(report.cleaned).toEqual([{ kind: 'album', id: 'al1', name: 'Disco', removedAt: 31 * DAY }]);
+    expect(report.deleted).toBe(2);
+    expect(s.store.getSelection()).toEqual([]);
+    expect(s.store.cleanupHistory().map((e) => e.id)).toEqual(['al1']);
+  });
+
+  it('volver a marcar no se quita en la siguiente', async () => {
+    const { s } = await cleanedAfterAMonth();
+    s.clock.now = 31 * DAY;
+    s.store.setSelected({ kind: 'album', id: 'al1' }, true);
+    const report = await s.run({ now: () => 32 * DAY });
+    expect(report.cleaned).toEqual([]);
+    expect(s.store.getSelection()).toEqual([{ kind: 'album', id: 'al1' }]);
+  });
+
+  it('no quita lo protegido', async () => {
+    const s = setup();
+    s.store.setSelected({ kind: 'album', id: 'al1' }, true);
+    s.store.setCleanupSettings({ days: 30, includePlaylists: false });
+    const report = await s.run({ now: () => 31 * DAY, protectedTrackIds: new Set(['t1']) });
+    expect(report.cleaned).toEqual([]);
+  });
+
+  it('apagada no quita nada', async () => {
+    const s = setup();
+    s.store.setSelected({ kind: 'album', id: 'al1' }, true);
+    const report = await s.run({ now: () => 400 * DAY });
+    expect(report.cleaned).toEqual([]);
+    expect(report.downloaded).toBe(2);
   });
 });

@@ -1,6 +1,7 @@
 import { FINGERPRINT_WINDOW, computeSyncPlan, fingerprintFromWindows, type Track } from '@dsmn/shared';
 import { ServerUnreachableError, UnauthorizedError, type ServerClient } from './http.ts';
 import { flushPending } from './pending.ts';
+import { planCleanup, type CleanupEntry } from './cleanup.ts';
 import type { LocalStore } from './store.ts';
 import type { Downloader, FileStore } from './types.ts';
 
@@ -45,6 +46,8 @@ export interface SyncReport {
   deleted: number;
   failed: { trackId: string; error: string }[];
   paused: boolean;
+  /** Lo que la limpieza automática desmarcó en esta sincronización. */
+  cleaned: CleanupEntry[];
 }
 
 export interface SyncDeps {
@@ -54,6 +57,8 @@ export interface SyncDeps {
   downloader: Downloader;
   /** Canciones que no se borran aunque estén desmarcadas (la que está sonando). */
   protectedTrackIds?: Set<string>;
+  /** Reloj para la limpieza automática (se cambia en las pruebas). */
+  now?: () => number;
   signal?: AbortSignal;
   sleep?: (ms: number) => Promise<void>;
   onProgress?: (p: SyncProgress) => void;
@@ -99,7 +104,7 @@ export async function runSync(deps: SyncDeps): Promise<SyncReport> {
   const { client, store, files, downloader } = deps;
   const sleep = deps.sleep ?? ((ms: number) => new Promise<void>((r) => setTimeout(r, ms)));
   const signal = deps.signal ?? new AbortController().signal;
-  const report: SyncReport = { downloaded: 0, deleted: 0, failed: [], paused: false };
+  const report: SyncReport = { downloaded: 0, deleted: 0, failed: [], paused: false, cleaned: [] };
   const emit = (p: SyncProgress) => deps.onProgress?.(p);
 
   // 1. Cambios hechos en el celular (favoritas, listas) y después el catálogo, que ya los trae. Antes de tocar
@@ -115,12 +120,25 @@ export async function runSync(deps: SyncDeps): Promise<SyncReport> {
   }
   if (!catalog) throw new Error('No hay catálogo');
 
-  // 2. Plan.
+  // 2. Limpieza automática: desmarca lo que no se escucha hace tiempo, así este mismo plan borra sus archivos.
+  report.cleaned = planCleanup({
+    catalog,
+    selection: store.getSelection(),
+    marks: store.selectionMarks(),
+    lastPlays: store.lastPlays(),
+    settings: store.getCleanupSettings(),
+    now: (deps.now ?? Date.now)(),
+    protectedTrackIds: deps.protectedTrackIds ?? new Set(),
+  });
+  for (const entry of report.cleaned) store.setSelected({ kind: entry.kind, id: entry.id }, false);
+  store.addCleanupHistory(report.cleaned);
+
+  // 3. Plan.
   const downloads = store.getDownloads();
   const plan = computeSyncPlan(catalog, store.getSelection(), downloads);
   store.replaceSelection(plan.prunedSelection);
 
-  // 3. Espacio.
+  // 4. Espacio.
   const bytesTotal = plan.download.reduce((sum, t) => sum + t.size, 0);
   const targetFree = files.freeBytes();
   if (targetFree !== null) {
@@ -136,7 +154,7 @@ export async function runSync(deps: SyncDeps): Promise<SyncReport> {
   // Detener (o desvincular) antes de llegar acá no debe borrar nada.
   if (signal.aborted) return { ...report, paused: true };
 
-  // 4. Borrados.
+  // 5. Borrados.
   emit({ phase: 'deleting', done: 0, total: plan.download.length, bytesDone: 0, bytesTotal });
   const paths = new Map(downloads.map((d) => [d.trackId, d.path]));
   for (const id of plan.delete) {
@@ -147,7 +165,7 @@ export async function runSync(deps: SyncDeps): Promise<SyncReport> {
     report.deleted++;
   }
 
-  // 5. Descargas.
+  // 6. Descargas.
   const progress = new Map<string, number>();
   let done = 0;
   const bytesDone = () => [...progress.values()].reduce((a, b) => a + b, 0);

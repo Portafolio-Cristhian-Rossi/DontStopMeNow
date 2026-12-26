@@ -1,6 +1,10 @@
 import type { Catalog, LocalDownload, QueueState, Selection } from '@dsmn/shared';
+import { DEFAULT_CLEANUP, type CleanupEntry, type CleanupSettings } from './cleanup.ts';
 import { supersededBy, type PendingChange, type StoredChange } from './pending.ts';
 import type { PairedServer, SqlDb } from './types.ts';
+
+/** Cuántas cosas quitadas se recuerdan en Ajustes. */
+const CLEANUP_HISTORY_MAX = 20;
 
 export type StoredDownload = LocalDownload & { path: string; size: number };
 
@@ -285,6 +289,32 @@ export class LocalStore {
   setSetting(key: string, value: string | null): void {
     if (value === null) this.db.run('DELETE FROM settings WHERE key = ?', key);
     else this.db.run('INSERT OR REPLACE INTO settings (key, value) VALUES (?, ?)', key, value);
+  }
+
+  getCleanupSettings(): CleanupSettings {
+    const raw = this.getSetting('cleanup');
+    return raw ? { ...DEFAULT_CLEANUP, ...(JSON.parse(raw) as Partial<CleanupSettings>) } : DEFAULT_CLEANUP;
+  }
+
+  setCleanupSettings(settings: CleanupSettings): void {
+    this.setSetting('cleanup', JSON.stringify(settings));
+  }
+
+  /** Lo que quitó la limpieza últimamente, lo más reciente primero. */
+  cleanupHistory(): CleanupEntry[] {
+    return JSON.parse(this.getSetting('cleanupHistory') ?? '[]') as CleanupEntry[];
+  }
+
+  addCleanupHistory(entries: CleanupEntry[]): void {
+    if (entries.length === 0) return;
+    const fresh = new Set(entries.map((e) => `${e.kind}:${e.id}`));
+    const rest = this.cleanupHistory().filter((e) => !fresh.has(`${e.kind}:${e.id}`));
+    this.setSetting('cleanupHistory', JSON.stringify([...entries, ...rest].slice(0, CLEANUP_HISTORY_MAX)));
+  }
+
+  forgetCleanup(kind: CleanupEntry['kind'], id: string): void {
+    const rest = this.cleanupHistory().filter((e) => !(e.kind === kind && e.id === id));
+    this.setSetting('cleanupHistory', JSON.stringify(rest));
   }
 
   removeDownload(trackId: string): void {
