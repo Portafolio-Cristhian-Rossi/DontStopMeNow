@@ -6,6 +6,7 @@ import { useEffect } from 'react';
 import { AppProvider } from '../src/state/AppContext.tsx';
 import { PlayerProvider } from '../src/state/PlayerContext.tsx';
 import { fontFamilyFor } from '../src/ui/fontFamily.ts';
+import { useReduceMotion } from '../src/ui/motion.ts';
 import { FONT_FILES } from '../src/ui/fonts.ts';
 import { FontsLoadedContext } from '../src/ui/Text.tsx';
 import { colors } from '../src/ui/theme.ts';
@@ -25,6 +26,7 @@ const theme: Theme = {
 
 export default function RootLayout() {
   const [loaded, error] = useFonts(FONT_FILES);
+  const reduceMotion = useReduceMotion();
 
   useEffect(() => {
     void SystemUI.setBackgroundColorAsync(colors.bg);
@@ -46,6 +48,7 @@ export default function RootLayout() {
                 headerShadowVisible: false,
                 headerTitleStyle: { fontFamily: loaded ? fontFamilyFor('display', '700') : undefined },
                 contentStyle: { backgroundColor: colors.bg },
+                animation: reduceMotion ? 'none' : 'slide_from_right',
               }}
             >
               <Stack.Screen name="(tabs)" options={{ headerShown: false }} />
@@ -59,7 +62,12 @@ export default function RootLayout() {
               <Stack.Screen name="lista/[id]" options={{ title: 'Lista' }} />
               <Stack.Screen
                 name="reproductor"
-                options={{ title: 'Reproduciendo', presentation: 'modal', headerShown: false }}
+                options={{
+                  title: 'Reproduciendo',
+                  presentation: 'modal',
+                  headerShown: false,
+                  animation: reduceMotion ? 'none' : 'slide_from_bottom',
+                }}
               />
             </Stack>
           </PlayerProvider>

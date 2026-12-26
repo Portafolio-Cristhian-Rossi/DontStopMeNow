@@ -1,6 +1,7 @@
 import { Ionicons } from '@expo/vector-icons';
 import type { ComponentProps } from 'react';
-import { Pressable, StyleSheet, View, type StyleProp, type ViewStyle } from 'react-native';
+import { StyleSheet, View, type StyleProp, type ViewStyle } from 'react-native';
+import { PressableScale } from './PressableScale.tsx';
 import { Text } from './Text.tsx';
 import { colors, radius, TOUCH } from './theme.ts';
 
@@ -34,7 +35,7 @@ export function Button({
 }: Props) {
   const c = COLORS[variant];
   return (
-    <Pressable
+    <PressableScale
       onPress={onPress}
       disabled={disabled}
       accessibilityRole="button"
@@ -52,7 +53,7 @@ export function Button({
         {icon && <Ionicons name={icon} size={18} color={c.fg} />}
         <Text style={[styles.label, { color: c.fg }]}>{title}</Text>
       </View>
-    </Pressable>
+    </PressableScale>
   );
 }
 

@@ -1,12 +1,13 @@
 import { Ionicons } from '@expo/vector-icons';
 import { creditsOf, normalizeKey, type Catalog, type Track } from '@dsmn/shared';
 import { router } from 'expo-router';
-import { useEffect, useState, type ComponentProps } from 'react';
-import { AccessibilityInfo, Modal, Pressable, StyleSheet, View } from 'react-native';
+import { useState, type ComponentProps } from 'react';
+import { Modal, Pressable, StyleSheet, View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { libraryView, type ArtistEntry } from '../core/library.ts';
 import { useApp } from '../state/AppContext.tsx';
 import { usePlayer } from '../state/PlayerContext.tsx';
+import { useReduceMotion } from '../ui/motion.ts';
 import { Text } from '../ui/Text.tsx';
 import { colors, radius } from '../ui/theme.ts';
 import { AddToList } from './AddToList.tsx';
@@ -56,11 +57,7 @@ export function TrackActions({
   const artistName = track && showArtist ? artistOf(track, app.catalog, app.downloadedIds) : null;
   const [adding, setAdding] = useState<string[] | null>(null);
   const insets = useSafeAreaInsets();
-  const [reduceMotion, setReduceMotion] = useState(false);
-
-  useEffect(() => {
-    void AccessibilityInfo.isReduceMotionEnabled().then(setReduceMotion);
-  }, []);
+  const reduceMotion = useReduceMotion();
 
   const run = (action: () => void) => () => {
     onClose();

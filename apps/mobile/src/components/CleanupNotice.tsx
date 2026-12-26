@@ -1,5 +1,5 @@
 import { Ionicons } from '@expo/vector-icons';
-import { useEffect, useRef, useState } from 'react';
+import { useEffect, useState } from 'react';
 import { Animated, Pressable, StyleSheet, View } from 'react-native';
 import type { CleanupEntry } from '../core/cleanup.ts';
 import { cleanupNotice } from '../core/text.ts';
@@ -19,7 +19,7 @@ export function CleanupNotice() {
   const { sync, cleanup, remark, startSync } = useApp();
   const reduce = useReduceMotion();
   const [shown, setShown] = useState<CleanupEntry[] | null>(null);
-  const slide = useRef(new Animated.Value(0)).current;
+  const [slide] = useState(() => new Animated.Value(0));
   const report = sync.report;
 
   // Cada reporte nuevo que quitó algo muestra el aviso (se ajusta al renderizar, no en un efecto).

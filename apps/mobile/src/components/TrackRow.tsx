@@ -4,6 +4,7 @@ import { memo } from 'react';
 import { Pressable, StyleSheet, View } from 'react-native';
 import { trackMarks } from '../core/text.ts';
 import { useCurrentTrackId } from '../state/PlayerContext.tsx';
+import { PressableScale } from '../ui/PressableScale.tsx';
 import { Text } from '../ui/Text.tsx';
 import { colors, TOUCH } from '../ui/theme.ts';
 import { Cover } from './Cover.tsx';
@@ -36,7 +37,7 @@ export const TrackRow = memo(function TrackRow({ track, number, onPress, onMenu,
   const marks = trackMarks(track);
   return (
     <View style={[styles.row, active && styles.rowActive]}>
-      <Pressable
+      <PressableScale
         style={styles.main}
         onPress={onPress}
         onLongPress={() => onMenu(track)}
@@ -71,7 +72,7 @@ export const TrackRow = memo(function TrackRow({ track, number, onPress, onMenu,
         {track.favoritedAt ? (
           <Ionicons name="heart" size={16} color={colors.accent} accessibilityLabel="Favorita" />
         ) : null}
-      </Pressable>
+      </PressableScale>
       <Pressable
         style={styles.more}
         onPress={() => onMenu(track)}
