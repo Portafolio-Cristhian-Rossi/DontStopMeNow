@@ -1,4 +1,5 @@
-import { useCallback, useEffect, useState } from 'react';
+import { useFocusEffect } from 'expo-router';
+import { useCallback, useState } from 'react';
 import { BackHandler } from 'react-native';
 import { togglePicked } from '../core/picked.ts';
 import { animateLayout, useReduceMotion } from '../ui/motion.ts';
@@ -23,14 +24,18 @@ export function usePicker(): Picker {
     setPicked([]);
   }, [reduce]);
 
-  useEffect(() => {
-    if (!picking) return;
-    const sub = BackHandler.addEventListener('hardwareBackPress', () => {
-      clear();
-      return true;
-    });
-    return () => sub.remove();
-  }, [picking, clear]);
+  // Solo mientras la pantalla está a la vista: si se abrió otra encima o se cambió de pestaña, el botón atrás
+  // vuelve a ser el de la navegación.
+  useFocusEffect(
+    useCallback(() => {
+      if (!picking) return;
+      const sub = BackHandler.addEventListener('hardwareBackPress', () => {
+        clear();
+        return true;
+      });
+      return () => sub.remove();
+    }, [picking, clear]),
+  );
 
   return {
     picking,

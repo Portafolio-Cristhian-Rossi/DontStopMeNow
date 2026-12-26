@@ -359,6 +359,19 @@ describe('runSync: limpieza automática', () => {
     expect(s.store.getSelection()).toEqual([{ kind: 'album', id: 'al1' }]);
   });
 
+  it('avisa lo quitado aunque la sincronización falle después', async () => {
+    const s = setup({ free: 200 * 1024 * 1024 + 1000 });
+    s.store.setSelected({ kind: 'album', id: 'al1' }, true);
+    s.store.setSelected({ kind: 'playlist', id: 'p1' }, true);
+    s.store.setCleanupSettings({ days: 30, includePlaylists: false });
+    const cleaned: string[][] = [];
+    const err = await s
+      .run({ now: () => 31 * DAY, onCleaned: (entries) => cleaned.push(entries.map((e) => e.id)) })
+      .catch((e: unknown) => e);
+    expect(err).toBeInstanceOf(InsufficientSpaceError);
+    expect(cleaned).toEqual([['al1']]);
+  });
+
   it('no quita lo protegido', async () => {
     const s = setup();
     s.store.setSelected({ kind: 'album', id: 'al1' }, true);

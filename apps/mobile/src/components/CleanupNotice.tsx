@@ -13,20 +13,20 @@ const VISIBLE_MS = 8000;
 
 /**
  * Aviso de la limpieza automática ("Se quitaron 3 álbumes…"), encima del mini reproductor, con "Volver a marcar".
- * Aparece después de una sincronización que quitó algo y se va solo o al tocar la cruz.
+ * Aparece cuando una sincronización quitó algo y se va solo o al tocar la cruz.
  */
 export function CleanupNotice() {
-  const { sync, cleanup, remark, startSync } = useApp();
+  const { lastCleaned, cleanup, remark, startSync } = useApp();
   const reduce = useReduceMotion();
   const [shown, setShown] = useState<CleanupEntry[] | null>(null);
   const [slide] = useState(() => new Animated.Value(0));
-  const report = sync.report;
 
-  // Cada reporte nuevo que quitó algo muestra el aviso (se ajusta al renderizar, no en un efecto).
-  const [seenReport, setSeenReport] = useState(report);
-  if (report !== seenReport) {
-    setSeenReport(report);
-    if (report && report.cleaned.length > 0) setShown(report.cleaned);
+  // Cada limpieza nueva muestra el aviso (se ajusta al renderizar, no en un efecto). Llega aunque la
+  // sincronización haya fallado después de quitar.
+  const [seen, setSeen] = useState(lastCleaned);
+  if (lastCleaned !== seen) {
+    setSeen(lastCleaned);
+    if (lastCleaned) setShown(lastCleaned.entries);
   }
 
   useEffect(() => {

@@ -59,6 +59,11 @@ export interface SyncDeps {
   protectedTrackIds?: Set<string>;
   /** Reloj para la limpieza automática (se cambia en las pruebas). */
   now?: () => number;
+  /**
+   * Se llama apenas la limpieza desmarca algo, antes de bajar o borrar: así el aviso llega aunque la
+   * sincronización falle después (sin espacio, sin conexión…).
+   */
+  onCleaned?: (entries: CleanupEntry[]) => void;
   signal?: AbortSignal;
   sleep?: (ms: number) => Promise<void>;
   onProgress?: (p: SyncProgress) => void;
@@ -132,6 +137,7 @@ export async function runSync(deps: SyncDeps): Promise<SyncReport> {
   });
   for (const entry of report.cleaned) store.setSelected({ kind: entry.kind, id: entry.id }, false);
   store.addCleanupHistory(report.cleaned);
+  if (report.cleaned.length > 0) deps.onCleaned?.(report.cleaned);
 
   // 3. Plan.
   const downloads = store.getDownloads();

@@ -136,6 +136,8 @@ export function searchTracks(catalog: Catalog, query: string, exclude: Set<strin
     taken.add(entry.track.fingerprint);
     (entry.key.startsWith(q) ? starts : rest).push(entry);
   }
-  const byTitle = (a: SearchEntry, b: SearchEntry) => a.key.localeCompare(b.key, 'es');
+  // Las claves ya están en minúsculas y sin tildes: compararlas directo da el mismo orden y es mucho más rápido
+  // que localeCompare, que en el celular es lento con miles de canciones.
+  const byTitle = (a: SearchEntry, b: SearchEntry) => (a.key < b.key ? -1 : a.key > b.key ? 1 : 0);
   return [...starts.sort(byTitle), ...rest.sort(byTitle)].slice(0, limit).map((e) => e.track);
 }

@@ -123,6 +123,8 @@ export interface AppValue {
   setCleanup(settings: CleanupSettings): void;
   /** Lo que la limpieza quitó últimamente, lo más reciente primero. */
   cleanupHistory: CleanupEntry[];
+  /** Lo que quitó la última limpieza, para el aviso (un objeto nuevo cada vez); null si todavía nada. */
+  lastCleaned: { entries: CleanupEntry[] } | null;
   /** Vuelve a marcar lo quitado (cuenta como recién marcado) y lo saca del historial. */
   remark(entries: CleanupEntry[]): void;
 }
@@ -186,6 +188,7 @@ export function AppProvider({ children }: { children: ReactNode }) {
   const [sync, setSync] = useState<SyncState>({ running: false, report: null, error: null });
   const [progress, setProgress] = useState<SyncProgress | null>(null);
   const [online, setOnline] = useState<boolean | null>(null);
+  const [lastCleaned, setLastCleaned] = useState<{ entries: CleanupEntry[] } | null>(null);
   const controller = useRef<AbortController | null>(null);
   const playingTrack = useRef<() => string | null>(() => null);
   const running = useRef<Promise<void> | null>(null);
@@ -223,6 +226,7 @@ export function AppProvider({ children }: { children: ReactNode }) {
           downloader: deps.downloader,
           signal: abort.signal,
           protectedTrackIds: new Set([playingTrack.current()].filter((id): id is string => id !== null)),
+          onCleaned: (entries) => setLastCleaned({ entries }),
           onProgress: (p) => {
             const now = Date.now();
             if (p.phase === 'downloading' && now - lastEmit < PROGRESS_THROTTLE_MS) return;
@@ -330,6 +334,7 @@ export function AppProvider({ children }: { children: ReactNode }) {
       downloadedIds,
       sync,
       online,
+      lastCleaned,
       relocation,
       discovery: deps.discovery,
       store,
@@ -425,7 +430,13 @@ export function AppProvider({ children }: { children: ReactNode }) {
         store.setSelected({ kind: 'playlist', id }, false);
         edit({ kind: 'deletePlaylist', id });
       },
-      addToPlaylist: (id, trackIds) => edit({ kind: 'addTracks', id, trackIds }),
+      addToPlaylist: (id, trackIds) => {
+        // Agregarle canciones a una lista marcada cuenta como usarla: la limpieza vuelve a esperar el plazo.
+        if (local.selection.some((s) => s.kind === 'playlist' && s.id === id)) {
+          store.setSelected({ kind: 'playlist', id }, true);
+        }
+        edit({ kind: 'addTracks', id, trackIds });
+      },
       removeFromPlaylist: (id, trackId) => edit({ kind: 'removeTrack', id, trackId }),
       outsideTarget: () => local.downloads.filter((d) => !files.isInTarget(d.path)).length,
       async relocate() {
@@ -462,6 +473,7 @@ export function AppProvider({ children }: { children: ReactNode }) {
       downloadedIds,
       sync,
       online,
+      lastCleaned,
       relocation,
       deps.discovery,
       files,
