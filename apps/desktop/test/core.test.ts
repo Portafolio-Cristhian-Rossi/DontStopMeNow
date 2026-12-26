@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { appUrl, fitBounds, isAppUrl, launchedHidden, readWindowState } from '../src/core.ts';
+import { appUrl, fitBounds, isAppUrl, launchedHidden, readWindowState, shortError } from '../src/core.ts';
 
 describe('launchedHidden', () => {
   it('al iniciar con Windows arranca sin ventana, solo junto al reloj', () => {
@@ -64,5 +64,16 @@ describe('readWindowState', () => {
       maximized: false,
       closedOnce: false,
     });
+  });
+});
+
+describe('shortError', () => {
+  it('una sola línea en registro.log (los errores de actualización traen encabezados HTTP enteros)', () => {
+    expect(
+      shortError(
+        new Error('Cannot find latest.yml in the latest release artifacts\n"method: GET"\nHeaders: {'),
+      ),
+    ).toBe('Cannot find latest.yml in the latest release artifacts');
+    expect(shortError('algo')).toBe('algo');
   });
 });

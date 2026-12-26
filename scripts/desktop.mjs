@@ -47,6 +47,8 @@ if (run) {
     config: {
       appId: 'com.dontstopmenow.app',
       productName: 'DontStopMeNow',
+      // El instalador por usuario nombra la carpeta con el nombre del paquete (@dsmn/desktop → "@dsmndesktop").
+      extraMetadata: { name: 'DontStopMeNow' },
       // npm la instala en la raíz del repo y electron-builder no la encuentra solo.
       electronVersion: createRequire(import.meta.url)('electron/package.json').version,
       copyright: 'Cristhian Rossi',

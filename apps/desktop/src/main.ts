@@ -11,6 +11,7 @@ import {
   isAppUrl,
   launchedHidden,
   readWindowState,
+  shortError,
   type WindowState,
 } from './core.ts';
 
@@ -169,7 +170,7 @@ function setupUpdates(): void {
   autoUpdater.autoDownload = true;
   autoUpdater.autoInstallOnAppQuit = true;
   autoUpdater.logger = null;
-  autoUpdater.on('error', (err) => log('Falló la búsqueda de actualizaciones', err));
+  autoUpdater.on('error', (err) => log('Falló la búsqueda de actualizaciones:', shortError(err)));
   autoUpdater.on('update-downloaded', (info) => {
     updateReady = info.version;
     refreshTrayMenu();
@@ -181,7 +182,9 @@ function setupUpdates(): void {
     });
   });
   const check = () =>
-    void autoUpdater.checkForUpdates().catch((err) => log('Falló la búsqueda de actualizaciones', err));
+    void autoUpdater
+      .checkForUpdates()
+      .catch((err) => log('Falló la búsqueda de actualizaciones:', shortError(err)));
   setTimeout(check, 10_000);
   setInterval(check, UPDATE_EVERY_MS);
 }
