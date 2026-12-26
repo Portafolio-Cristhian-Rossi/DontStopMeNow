@@ -6,6 +6,7 @@ import {
   entrySize,
   libraryView,
   moreFromArtist,
+  searchTracks,
   selectionSummary,
 } from '../src/core/library.ts';
 import { makeCatalog, makeTrack } from './helpers.ts';
@@ -246,5 +247,51 @@ describe('moreFromArtist', () => {
     });
     const view = libraryView(catalog, new Set(catalog.tracks.map((t) => t.id)));
     expect(moreFromArtist(view, albums[0]!).map((a) => a.id)).toEqual(['b', 'c']);
+  });
+});
+
+describe('searchTracks', () => {
+  const catalog = makeCatalog({
+    tracks: [
+      makeTrack('t1', { title: 'Canción del sol', artist: 'Zeta' }),
+      makeTrack('t2', { title: 'Sol de noche', artist: 'Björk', albumId: 'al2' }),
+      makeTrack('t3', { title: 'Lluvia', artist: 'Zeta' }),
+      makeTrack('t1b', { title: 'Canción del sol', artist: 'Zeta', fingerprint: 'fp-t1' }),
+      makeTrack('t4', { title: 'Otra', artist: 'Nadie', albumId: 'al2' }),
+    ],
+    albums: [
+      { id: 'al1', title: 'Disco', artist: 'Zeta', year: null, coverId: null, trackIds: ['t1', 't3', 't1b'] },
+      {
+        id: 'al2',
+        title: 'Álbum Soleado',
+        artist: 'Björk',
+        year: null,
+        coverId: null,
+        trackIds: ['t2', 't4'],
+      },
+    ],
+    playlists: [],
+  });
+  const ids = (q: string, exclude: string[] = []) =>
+    searchTracks(catalog, q, new Set(exclude)).map((t) => t.id);
+
+  it('busca por título, artista y álbum sin importar tildes', () => {
+    expect(ids('bjork')).toEqual(['t2']);
+    expect(ids('soleado')).toEqual(['t4', 't2']);
+    expect(ids('lluvia')).toEqual(['t3']);
+  });
+
+  it('no repite copias ni trae lo que ya está en la lista', () => {
+    expect(ids('cancion')).toEqual(['t1']);
+    // t1b es otra copia de t1: si t1 ya está en la lista, tampoco aparece.
+    expect(ids('sol', ['t1'])).toEqual(['t2', 't4']);
+  });
+
+  it('con consulta vacía no trae nada', () => {
+    expect(ids('   ')).toEqual([]);
+  });
+
+  it('pone primero lo que empieza con la consulta', () => {
+    expect(ids('sol')).toEqual(['t2', 't1', 't4']);
   });
 });

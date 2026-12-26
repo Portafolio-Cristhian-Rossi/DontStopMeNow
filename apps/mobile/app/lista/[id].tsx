@@ -4,6 +4,7 @@ import { router, Stack, useLocalSearchParams } from 'expo-router';
 import { useCallback, useState } from 'react';
 import { Alert, FlatList, StyleSheet, View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
+import { AddSongsSheet } from '../../src/components/AddSongsSheet.tsx';
 import { MiniPlayer } from '../../src/components/MiniPlayer.tsx';
 import { PickBar } from '../../src/components/PickBar.tsx';
 import { NameDialog } from '../../src/components/NameDialog.tsx';
@@ -26,6 +27,7 @@ export default function PlaylistScreen() {
   const insets = useSafeAreaInsets();
   const [menu, setMenu] = useState<Track | null>(null);
   const [renaming, setRenaming] = useState(false);
+  const [addingSongs, setAddingSongs] = useState(false);
   const openMenu = useCallback((track: Track) => setMenu(track), []);
   const picker = usePicker();
   const view = catalog ? libraryView(catalog, downloadedIds) : null;
@@ -94,6 +96,9 @@ export default function PlaylistScreen() {
                 celular: se bajan al sincronizar.
               </Text>
             )}
+            {editable && tracks.length + missing > 0 && (
+              <Button title="Agregar canciones" icon="add" onPress={() => setAddingSongs(true)} />
+            )}
             {editable && (
               <View style={styles.edit}>
                 <Button title="Renombrar" icon="create-outline" onPress={() => setRenaming(true)} />
@@ -113,9 +118,18 @@ export default function PlaylistScreen() {
           ) : (
             <View style={styles.empty}>
               <Text style={styles.strong}>La lista está vacía</Text>
-              <Text style={styles.muted}>
-                Agregá canciones con «Agregar a lista…» en el menú de cada una.
-              </Text>
+              {editable ? (
+                <Button
+                  title="Agregar canciones"
+                  icon="add"
+                  variant="primary"
+                  onPress={() => setAddingSongs(true)}
+                />
+              ) : (
+                <Text style={styles.muted}>
+                  Agregá canciones con «Agregar a lista…» en el menú de cada una.
+                </Text>
+              )}
             </View>
           )
         }
@@ -135,6 +149,10 @@ export default function PlaylistScreen() {
         playlistId={editable ? playlist!.id : undefined}
         onPickMany={(t) => picker.start(t.id)}
         onClose={() => setMenu(null)}
+      />
+      <AddSongsSheet
+        playlistId={addingSongs && editable ? playlist!.id : null}
+        onClose={() => setAddingSongs(false)}
       />
       {renaming && (
         <NameDialog

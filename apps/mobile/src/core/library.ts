@@ -3,6 +3,7 @@ import {
   creditsOf,
   normalizeKey,
   resolveSelection,
+  searchKey,
   type Album,
   type ArtistIndexEntry,
   type Catalog,
@@ -95,4 +96,46 @@ export function moreFromArtist(view: LibraryView, album: Album): Album[] {
   return view.albums
     .filter((a) => a.id !== album.id && normalizeKey(a.artist) === key)
     .sort((a, b) => (a.year ?? Infinity) - (b.year ?? Infinity) || a.title.localeCompare(b.title, 'es'));
+}
+
+interface SearchEntry {
+  track: Track;
+  key: string;
+  haystack: string;
+}
+
+/** Claves de búsqueda de cada canción, calculadas una vez por catálogo (no en cada letra que se escribe). */
+const searchIndex = new WeakMap<Catalog, SearchEntry[]>();
+
+function searchEntries(catalog: Catalog): SearchEntry[] {
+  let entries = searchIndex.get(catalog);
+  if (!entries) {
+    const albumTitle = new Map(catalog.albums.map((a) => [a.id, a.title]));
+    entries = catalog.tracks.map((track) => {
+      const key = searchKey(track.title);
+      const haystack = `${key} ${searchKey(track.artist)} ${searchKey(albumTitle.get(track.albumId) ?? '')}`;
+      return { track, key, haystack };
+    });
+    searchIndex.set(catalog, entries);
+  }
+  return entries;
+}
+
+/**
+ * Busca en toda la música de la compu (no solo lo descargado) por título, artista o álbum. Una por huella, sin
+ * las que ya están en `exclude` (ni sus copias). Primero las que empiezan con la consulta, cada grupo por título.
+ */
+export function searchTracks(catalog: Catalog, query: string, exclude: Set<string>, limit = 200): Track[] {
+  const q = searchKey(query.trim());
+  if (!q) return [];
+  const taken = new Set(catalog.tracks.filter((t) => exclude.has(t.id)).map((t) => t.fingerprint));
+  const starts: SearchEntry[] = [];
+  const rest: SearchEntry[] = [];
+  for (const entry of searchEntries(catalog)) {
+    if (taken.has(entry.track.fingerprint) || !entry.haystack.includes(q)) continue;
+    taken.add(entry.track.fingerprint);
+    (entry.key.startsWith(q) ? starts : rest).push(entry);
+  }
+  const byTitle = (a: SearchEntry, b: SearchEntry) => a.key.localeCompare(b.key, 'es');
+  return [...starts.sort(byTitle), ...rest.sort(byTitle)].slice(0, limit).map((e) => e.track);
 }
