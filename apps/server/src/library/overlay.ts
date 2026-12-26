@@ -78,8 +78,15 @@ export function loadOverlay(db: DatabaseSync): Overlay {
   return { edits, credits, versions, aliases };
 }
 
+/** Nombres ya resueltos de cada overlay: el mismo artista aparece en miles de canciones y normalizar es caro. */
+const resolvedCache = new WeakMap<Overlay, Map<string, string>>();
+
 /** El artista al que apunta un nombre siguiendo los alias; corta las cadenas largas y los ciclos. */
 export function resolveArtist(name: string, overlay: Overlay): string {
+  let cache = resolvedCache.get(overlay);
+  if (!cache) resolvedCache.set(overlay, (cache = new Map()));
+  const hit = cache.get(name);
+  if (hit !== undefined) return hit;
   let current = name;
   const seen = new Set<string>();
   for (let i = 0; i < MAX_ALIAS_STEPS; i++) {
@@ -90,11 +97,12 @@ export function resolveArtist(name: string, overlay: Overlay): string {
     if (next === undefined) break;
     current = next;
   }
+  cache.set(name, current);
   return current;
 }
 
 /** La canción con los arreglos aplicados: lo único que ven los álbumes y el catálogo. */
-export function effectiveMeta(tag: TagMeta, overlay: Overlay): EffectiveMeta {
+export function effectiveMeta(tag: TagMeta, overlay: Overlay, opts: { tags?: boolean } = {}): EffectiveMeta {
   const edit = overlay.edits.get(tag.fingerprint);
   const title = edit?.title ?? tag.title;
   const stored = overlay.credits.get(tag.fingerprint);
@@ -110,8 +118,11 @@ export function effectiveMeta(tag: TagMeta, overlay: Overlay): EffectiveMeta {
     album: edit?.album ?? tag.album,
     albumArtist: albumArtist === null ? null : resolveArtist(albumArtist, overlay),
     credits,
+    // Las marcas cuestan (se analiza el título) y armar álbumes no las usa: `tags: false` las saltea.
     versionTags:
-      overlay.versions.get(tag.fingerprint) ??
-      parseSongTitle(title, null).tags.filter((t) => KNOWN_VERSION_TAGS.includes(t)),
+      opts.tags === false
+        ? []
+        : (overlay.versions.get(tag.fingerprint) ??
+          parseSongTitle(title, null).tags.filter((t) => KNOWN_VERSION_TAGS.includes(t))),
   };
 }

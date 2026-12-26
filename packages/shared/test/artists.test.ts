@@ -105,3 +105,21 @@ describe('buildArtistIndex', () => {
     expect(index).toEqual([expect.objectContaining({ name: 'Queen', albumIds: ['x'], playIds: ['a'] })]);
   });
 });
+
+describe('buildArtistIndex con bibliotecas grandes', () => {
+  it('10000 álbumes y 120000 canciones se agrupan en menos de 2 s', () => {
+    const albums: Album[] = [];
+    const tracks: Track[] = [];
+    for (let a = 0; a < 10000; a++) {
+      const artist = `Artista ${a % 3400}`;
+      const ids = Array.from({ length: 12 }, (_, i) => `t${a}-${i}`);
+      ids.forEach((id) => tracks.push(track(id, `al${a}`, artist)));
+      albums.push(album(`al${a}`, artist, ids, a % 2 ? `c${a}` : null));
+    }
+    const t0 = performance.now();
+    const index = buildArtistIndex({ albums, tracks });
+    expect(performance.now() - t0).toBeLessThan(2000);
+    expect(index).toHaveLength(3400);
+    expect(index.find((e) => e.name === 'Artista 1')!.albumIds).toEqual(['al1', 'al3401', 'al6801']);
+  });
+});

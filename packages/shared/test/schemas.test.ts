@@ -2,6 +2,7 @@ import { describe, expect, it } from 'vitest';
 import {
   CreatePlaylistRequestSchema,
   EnqueueRequestSchema,
+  LibraryEditsFileSchema,
   PairRequestSchema,
   PreviewRequestSchema,
   QrPayloadSchema,
@@ -57,5 +58,31 @@ describe('schemas', () => {
       QrPayloadSchema.safeParse({ v: 1, serverId: 's', urls: ['http://192.168.0.2:4747'], code: 'c' })
         .success,
     ).toBe(true);
+  });
+});
+
+describe('LibraryEditsFileSchema', () => {
+  const file = (over: object) => ({ version: 1, edits: [], credits: [], versions: [], aliases: [], ...over });
+
+  it('acepta un respaldo exportado', () => {
+    expect(
+      LibraryEditsFileSchema.safeParse(
+        file({
+          edits: [{ fingerprint: 'f', title: 'Persiana Americana', album: null, albumArtist: null }],
+          aliases: [{ alias: 'LowDrow', artist: 'Soda Stereo' }],
+        }),
+      ).success,
+    ).toBe(true);
+  });
+
+  it('rechaza títulos vacíos y alias hacia un nombre vacío', () => {
+    expect(
+      LibraryEditsFileSchema.safeParse(
+        file({ edits: [{ fingerprint: 'f', title: '  ', album: null, albumArtist: null }] }),
+      ).success,
+    ).toBe(false);
+    expect(
+      LibraryEditsFileSchema.safeParse(file({ aliases: [{ alias: 'LowDrow', artist: '' }] })).success,
+    ).toBe(false);
   });
 });

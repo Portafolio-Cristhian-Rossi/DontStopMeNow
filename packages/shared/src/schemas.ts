@@ -12,6 +12,12 @@ export type CreditRole = z.infer<typeof CreditRoleSchema>;
 export const CreditSchema = z.object({ name: z.string().trim().min(1).max(200), role: CreditRoleSchema });
 export type Credit = z.infer<typeof CreditSchema>;
 
+/**
+ * Crédito tal como sale en el catálogo: sin límites, porque también viene de etiquetas y alias (un compilado puede
+ * listar muchos intérpretes). Los límites de `CreditSchema` son para lo que se escribe, no para lo que se lee.
+ */
+const CatalogCreditSchema = z.object({ name: z.string(), role: CreditRoleSchema });
+
 export const TrackSchema = z.object({
   id: z.string(),
   title: z.string(),
@@ -28,7 +34,7 @@ export const TrackSchema = z.object({
   /** Cuándo se marcó como favorita (ms), o null. Opcional: los servidores viejos no lo mandan. */
   favoritedAt: z.number().int().nullable().optional(),
   /** Créditos efectivos. Opcional: los servidores viejos no lo mandan (vale `artist` como principal). */
-  credits: z.array(CreditSchema).optional(),
+  credits: z.array(CatalogCreditSchema).optional(),
   /** Marcas de versión conocidas ("remix", "cover", "live"…). Opcional, como `credits`. */
   versionTags: z.array(z.string()).optional(),
 });
@@ -85,14 +91,15 @@ export const LibraryEditsFileSchema = z.object({
   edits: z.array(
     z.object({
       fingerprint: z.string(),
-      title: z.string().nullable(),
-      album: z.string().nullable(),
-      albumArtist: z.string().nullable(),
+      // Los mismos límites que al editar: un respaldo tocado a mano no deja títulos vacíos.
+      title: editText.nullable(),
+      album: editText.nullable(),
+      albumArtist: editText.nullable(),
     }),
   ),
   credits: z.array(z.object({ fingerprint: z.string(), credits: z.array(CreditSchema).min(1) })),
-  versions: z.array(z.object({ fingerprint: z.string(), tags: z.array(z.string()) })),
-  aliases: z.array(z.object({ alias: z.string(), artist: z.string() })),
+  versions: z.array(z.object({ fingerprint: z.string(), tags: z.array(z.string().trim().min(1).max(50)) })),
+  aliases: z.array(z.object({ alias: editText, artist: editText })),
 });
 export type LibraryEditsFile = z.infer<typeof LibraryEditsFileSchema>;
 

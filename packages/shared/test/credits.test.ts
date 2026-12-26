@@ -212,3 +212,22 @@ describe('detectCredits: palabras que no son artistas', () => {
     );
   });
 });
+
+describe('detectCredits: más casos borde', () => {
+  it('un invitado de una sola letra o un artículo no se descarta', () => {
+    expect(detectCredits('Fulana - Tema (feat. A)', 'X').credits).toContainEqual({
+      name: 'A',
+      role: 'featured',
+    });
+  });
+
+  it('"Canción (Cover) - Intérprete" sin nombre: canta el de la derecha', () => {
+    expect(detectCredits('Persiana Americana (Cover) - Fulana', 'X').credits).toEqual([
+      { name: 'Fulana', role: 'main' },
+    ]);
+    expect(detectCredits('Песня (Cover) - Исполнитель', 'X').credits).toEqual([
+      { name: 'Исполнитель', role: 'main' },
+    ]);
+    expect(reversedSongTitle('Persiana Americana (Cover) - Fulana')).toBe('Persiana Americana');
+  });
+});

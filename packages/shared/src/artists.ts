@@ -47,7 +47,18 @@ const ROLE_ORDER: Credit['role'][] = ['main', 'original', 'remixer', 'featured']
  * mayúsculas y se muestra el primero que aparece. El orden de las canciones sigue al de los álbumes.
  */
 export function buildArtistIndex(catalog: Pick<Catalog, 'albums' | 'tracks'>): ArtistIndexEntry[] {
+  // normalizeKey es caro y los mismos nombres se repiten en miles de canciones: se calcula una vez por nombre.
+  const keys = new Map<string, string>();
+  const keyOf = (name: string) => {
+    let k = keys.get(name);
+    if (k === undefined) keys.set(name, (k = normalizeKey(name)));
+    return k;
+  };
+  const variousKey = normalizeKey(VARIOUS_ARTISTS);
   const byId = new Map(catalog.tracks.map((t) => [t.id, t]));
+  const albumById = new Map(catalog.albums.map((a) => [a.id, a]));
+  /** Álbumes ya anotados de cada artista, para no buscar en la lista (con miles de álbumes eso es lento). */
+  const albumSeen = new Map<ArtistIndexEntry, Set<string>>();
   const albumOf = new Map<string, Album>();
   const ordered: Track[] = [];
   for (const album of catalog.albums) {
@@ -63,7 +74,7 @@ export function buildArtistIndex(catalog: Pick<Catalog, 'albums' | 'tracks'>): A
 
   const entries = new Map<string, ArtistIndexEntry>();
   const entry = (name: string) => {
-    const key = normalizeKey(name);
+    const key = keyOf(name);
     let e = entries.get(key);
     if (!e) {
       e = {
@@ -84,8 +95,8 @@ export function buildArtistIndex(catalog: Pick<Catalog, 'albums' | 'tracks'>): A
     if (album && album.artist !== VARIOUS_ARTISTS) credits.push({ name: album.artist, role: 'main' });
     const best = new Map<string, Credit>();
     for (const credit of credits) {
-      const key = normalizeKey(credit.name);
-      if (!key || key === normalizeKey(VARIOUS_ARTISTS)) continue;
+      const key = keyOf(credit.name);
+      if (!key || key === variousKey) continue;
       const current = best.get(key);
       if (!current || ROLE_ORDER.indexOf(credit.role) < ROLE_ORDER.indexOf(current.role))
         best.set(key, credit);
@@ -95,8 +106,13 @@ export function buildArtistIndex(catalog: Pick<Catalog, 'albums' | 'tracks'>): A
       const e = entry(credit.name);
       const section = sectionFor(credit.role, tags);
       e.sections[section].push(track.id);
-      if ((section === 'songs' || section === 'covers') && album && !e.albumIds.includes(album.id)) {
-        e.albumIds.push(album.id);
+      if ((section === 'songs' || section === 'covers') && album) {
+        let seen = albumSeen.get(e);
+        if (!seen) albumSeen.set(e, (seen = new Set()));
+        if (!seen.has(album.id)) {
+          seen.add(album.id);
+          e.albumIds.push(album.id);
+        }
       }
     }
   }
@@ -105,7 +121,7 @@ export function buildArtistIndex(catalog: Pick<Catalog, 'albums' | 'tracks'>): A
     const own = [...e.sections.songs, ...e.sections.covers];
     const all = own.length ? own : [...e.sections.remixes, ...e.sections.versions, ...e.sections.appearsIn];
     e.playIds = [...new Set(all)];
-    const albums = e.albumIds.map((id) => catalog.albums.find((a) => a.id === id));
+    const albums = e.albumIds.map((id) => albumById.get(id));
     e.coverId =
       albums.find((a) => a?.coverId)?.coverId ??
       e.playIds.map((id) => byId.get(id)?.coverId).find((c) => c) ??

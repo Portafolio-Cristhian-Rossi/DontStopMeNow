@@ -6,7 +6,7 @@ import { EventBus } from '../../src/events.ts';
 import { buildCatalog } from '../../src/library/catalog.ts';
 import { createPlaylist } from '../../src/library/playlists.ts';
 import { refreshAlbums } from '../../src/scan/reconcile.ts';
-import { albumId } from '@dsmn/shared';
+import { CatalogSchema, albumId } from '@dsmn/shared';
 import { createScanner, type Scanner } from '../../src/scan/scanner.ts';
 import { addRootRow, makeDb, makeLibrary, tmpDir } from '../helpers/fixtures.ts';
 import { makeMp3 } from '../helpers/mp3.ts';
@@ -104,6 +104,21 @@ describe('buildCatalog', () => {
     const id = albumId('Varios', 'Clásicos');
     expect(cat.tracks[0]!.albumId).toBe(id);
     expect(cat.albums).toEqual([expect.objectContaining({ id, title: 'Clásicos', artist: 'Varios' })]);
+  });
+
+  it('el celular puede leer el catálogo aunque una etiqueta o un alias traigan un nombre muy largo', async () => {
+    const long = 'Orquesta '.repeat(30).trim();
+    const dir = await makeLibrary({ 'a.mp3': makeMp3({ title: 'a', artist: long }) });
+    addRootRow(db, dir);
+    await scanner.scanAll();
+    db.prepare('INSERT INTO artist_aliases (alias_key, alias, artist) VALUES (?, ?, ?)').run(
+      'otro',
+      'Otro',
+      'x'.repeat(400),
+    );
+    const cat = buildCatalog(db, 's');
+    expect(cat.tracks[0]!.credits).toEqual([{ name: long, role: 'main' }]);
+    expect(() => CatalogSchema.parse(cat)).not.toThrow();
   });
 
   it('manda los álbumes movidos recientes', async () => {

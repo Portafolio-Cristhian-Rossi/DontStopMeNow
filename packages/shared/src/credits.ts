@@ -27,7 +27,7 @@ const COVER_BY = /^cover\s+by\s+(.+)$/i;
  */
 const NOT_A_NAME_WORDS = new Set(
   (
-    'official oficial original extended radio club the a an el la los las un una ' +
+    'official oficial original extended radio club the ' +
     'acoustic acustico acústico piano guitar guitarra guitarras bass bajo drum drums bateria batería violin violín ' +
     'cello ukulele orchestral orquesta orquestal instrumental vocal vocals acapella a-cappella cappella unplugged ' +
     'live vivo en rock metal pop punk jazz blues reggae reggaeton cumbia salsa bachata trap rap hip-hop hiphop ' +
@@ -45,16 +45,12 @@ const isNotAName = (name: string): boolean => {
   return words.length === 0 || words.every((w) => NOT_A_NAME_WORDS.has(w));
 };
 
-/** El grupo ("Soda Stereo Cover", "DJ Kolo Remix") nombra al original o al remixer. */
-function groupNamesSomeone(inner: string): boolean {
-  const t = inner.trim();
-  const name = (REMIX.exec(t)?.[1] ?? COVER.exec(t)?.[1] ?? COVER.exec(t)?.[2])?.trim();
-  return Boolean(name) && !isNotAName(name!);
-}
+/** Un paréntesis de versión, con nombre o sin él: "(Cover)", "(Soda Stereo Cover)", "(Remix)". */
+const isVersionGroup = (inner: string): boolean => /\b(cover|remix)\b/i.test(inner);
 
-/** El texto tiene un "(X Remix)" o "(X cover)" con un nombre de verdad. */
-function namesSomeone(text: string): boolean {
-  return [...text.matchAll(GROUP)].some(([, inner]) => groupNamesSomeone(inner!));
+/** El texto tiene un "(Cover)" o "(X Remix)": del lado izquierdo de un guion, dice que ahí está la canción. */
+function hasVersionGroup(text: string): boolean {
+  return [...text.matchAll(GROUP)].some(([, inner]) => isVersionGroup(inner!));
 }
 
 /**
@@ -63,9 +59,9 @@ function namesSomeone(text: string): boolean {
  */
 export function reversedSongTitle(title: string): string | null {
   const split = SPLIT.exec(title);
-  if (!split || !namesSomeone(split[1]!)) return null;
+  if (!split || !hasVersionGroup(split[1]!)) return null;
   const song = split[1]!
-    .replace(GROUP, (group, inner: string) => (groupNamesSomeone(inner) || isNoiseGroup(inner) ? ' ' : group))
+    .replace(GROUP, (group, inner: string) => (isVersionGroup(inner) || isNoiseGroup(inner) ? ' ' : group))
     .replace(/\s+/g, ' ')
     .trim();
   return song || null;
@@ -90,9 +86,9 @@ export function detectCredits(title: string, channel: string | null, ytArtists?:
   const split = SPLIT.exec(title);
   let mainName = split ? split[1]!.trim() : channelName(channel);
   let rest = split ? split[2]! : title;
-  // "Canción (X Cover) - Intérprete": un cover o remix con nombre del lado izquierdo dice que ahí está la canción y
+  // "Canción (X Cover) - Intérprete": un cover o remix (con nombre o sin él) del lado izquierdo dice que ahí está la canción y
   // el intérprete a la derecha (hasta el próximo guion: "- Live In Studio" no es parte del nombre).
-  if (split && namesSomeone(split[1]!)) {
+  if (split && hasVersionGroup(split[1]!)) {
     rest = split[1]!;
     mainName = (SPLIT.exec(split[2]!)?.[1] ?? split[2]!).trim();
   }

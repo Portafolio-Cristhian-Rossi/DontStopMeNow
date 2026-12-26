@@ -135,6 +135,14 @@ export function refreshAlbums(db: DatabaseSync): void {
 
   const overlay = loadOverlay(db);
   const moveTrack = db.prepare('UPDATE tracks SET album_id = ? WHERE id = ?');
+  // albumId normaliza y calcula un hash: se hace una vez por par artista/álbum, no por canción.
+  const ids = new Map<string, string>();
+  const idOf = (artist: string, album: string) => {
+    const key = `${artist}\u0000${album}`;
+    let id = ids.get(key);
+    if (id === undefined) ids.set(key, (id = albumId(artist, album)));
+    return id;
+  };
   const albums = new Map<
     string,
     { title: string; artist: string; year: number | null; coverId: string | null }
@@ -149,9 +157,10 @@ export function refreshAlbums(db: DatabaseSync): void {
         albumArtist: r.album_artist,
       },
       overlay,
+      { tags: false },
     );
     const artist = eff.albumArtist ?? eff.artist;
-    const id = albumId(artist, eff.album);
+    const id = idOf(artist, eff.album);
     if (id !== r.album_id) moveTrack.run(id, r.id);
     const album = albums.get(id);
     if (!album) {
