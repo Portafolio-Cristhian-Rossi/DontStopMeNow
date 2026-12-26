@@ -6,6 +6,7 @@ import { searchTracks } from '../core/library.ts';
 import { togglePicked } from '../core/picked.ts';
 import { useApp } from '../state/AppContext.tsx';
 import { Button } from '../ui/Button.tsx';
+import { animateLayout, useReduceMotion } from '../ui/motion.ts';
 import { Text } from '../ui/Text.tsx';
 import { TextInput } from '../ui/TextInput.tsx';
 import { colors, radius } from '../ui/theme.ts';
@@ -18,6 +19,7 @@ import { Cover } from './Cover.tsx';
 export function AddSongsSheet({ playlistId, onClose }: { playlistId: string | null; onClose(): void }) {
   const { catalog, selection, addToPlaylist } = useApp();
   const insets = useSafeAreaInsets();
+  const reduce = useReduceMotion();
   const [query, setQuery] = useState('');
   const [picked, setPicked] = useState<string[]>([]);
   const playlist = catalog?.playlists.find((p) => p.id === playlistId);
@@ -102,6 +104,7 @@ export function AddSongsSheet({ playlistId, onClose }: { playlistId: string | nu
             icon="add"
             disabled={picked.length === 0}
             onPress={() => {
+              animateLayout(reduce);
               addToPlaylist(playlist.id, picked);
               AccessibilityInfo.announceForAccessibility(`Agregadas a ${playlist.name}`);
               close();

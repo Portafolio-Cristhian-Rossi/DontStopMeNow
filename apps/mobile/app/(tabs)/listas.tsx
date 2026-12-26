@@ -7,6 +7,7 @@ import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { Cover } from '../../src/components/Cover.tsx';
 import { FAVORITES_ID, libraryView } from '../../src/core/library.ts';
 import { useApp } from '../../src/state/AppContext.tsx';
+import { animateLayout, useReduceMotion } from '../../src/ui/motion.ts';
 import { usePlayer } from '../../src/state/PlayerContext.tsx';
 import { Button } from '../../src/ui/Button.tsx';
 import { Text } from '../../src/ui/Text.tsx';
@@ -56,10 +57,12 @@ function describeList(playlist: Playlist, downloaded: Set<string>, selection: Se
 /** Formulario para crear una lista, dentro de la pantalla (como en el diseño). */
 function NewListForm({ onClose }: { onClose(): void }) {
   const { createPlaylist } = useApp();
+  const reduce = useReduceMotion();
   const [name, setName] = useState('');
   const valid = name.trim().length > 0;
   const create = () => {
     if (!valid) return;
+    animateLayout(reduce);
     createPlaylist(name);
     onClose();
   };

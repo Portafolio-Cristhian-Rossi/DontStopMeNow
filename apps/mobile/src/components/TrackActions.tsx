@@ -7,7 +7,7 @@ import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { artistPageFor, libraryView } from '../core/library.ts';
 import { useApp } from '../state/AppContext.tsx';
 import { usePlayer } from '../state/PlayerContext.tsx';
-import { useReduceMotion } from '../ui/motion.ts';
+import { animateLayout, useReduceMotion } from '../ui/motion.ts';
 import { Text } from '../ui/Text.tsx';
 import { colors, radius } from '../ui/theme.ts';
 import { AddToList } from './AddToList.tsx';
@@ -124,7 +124,10 @@ export function TrackActions({
               <Action
                 icon="remove-circle-outline"
                 label="Quitar de esta lista"
-                onPress={run(() => app.removeFromPlaylist(playlistId, track.id))}
+                onPress={run(() => {
+                  animateLayout(reduceMotion);
+                  app.removeFromPlaylist(playlistId, track.id);
+                })}
               />
             )}
             {showAlbum && (

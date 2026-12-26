@@ -1,20 +1,12 @@
 import { Ionicons } from '@expo/vector-icons';
 import { formatDuration, type RepeatMode, type Track } from '@dsmn/shared';
 import { useEffect, useMemo, useRef, useState } from 'react';
-import {
-  AccessibilityInfo,
-  Modal,
-  PanResponder,
-  Pressable,
-  ScrollView,
-  StyleSheet,
-  Switch,
-  View,
-} from 'react-native';
+import { Modal, PanResponder, Pressable, ScrollView, StyleSheet, Switch, View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import type { SleepSetting } from '../core/player/controller.ts';
 import { useApp } from '../state/AppContext.tsx';
 import { usePlayer, usePlayerSnapshot } from '../state/PlayerContext.tsx';
+import { animateLayout, useReduceMotion } from '../ui/motion.ts';
 import { Text } from '../ui/Text.tsx';
 import { colors, radius, TOUCH } from '../ui/theme.ts';
 import { Cover } from './Cover.tsx';
@@ -140,6 +132,7 @@ function QueueRow({
 
 function QueueTab() {
   const player = usePlayer();
+  const reduce = useReduceMotion();
   const { catalog } = useApp();
   const { queue, current, positionMs, durationMs } = usePlayerSnapshot();
   const [drag, setDrag] = useState<{ from: number; dy: number } | null>(null);
@@ -181,7 +174,14 @@ function QueueTab() {
       <View style={styles.upNextHead}>
         <Text style={styles.eyebrow}>A continuación · {upcoming.length}</Text>
         {upcoming.length > 0 && (
-          <Pressable onPress={() => player.clearUpcoming()} style={styles.link} accessibilityRole="button">
+          <Pressable
+            onPress={() => {
+              animateLayout(reduce);
+              player.clearUpcoming();
+            }}
+            style={styles.link}
+            accessibilityRole="button"
+          >
             <Text style={styles.linkText}>Limpiar</Text>
           </Pressable>
         )}
@@ -206,10 +206,16 @@ function QueueTab() {
               if (to !== entry.index) player.move(entry.index, to);
             }}
             onPress={() => player.jumpTo(entry.index)}
-            onRemove={() => player.removeAt(entry.index)}
+            onRemove={() => {
+              animateLayout(reduce);
+              player.removeAt(entry.index);
+            }}
             onMove={(delta) => {
               const to = entry.index + delta;
-              if (to >= first && to <= last) player.move(entry.index, to);
+              if (to >= first && to <= last) {
+                animateLayout(reduce);
+                player.move(entry.index, to);
+              }
             }}
           />
         ))
@@ -287,11 +293,7 @@ function SettingsTab() {
 export function QueueSheet({ visible, onClose }: { visible: boolean; onClose(): void }) {
   const insets = useSafeAreaInsets();
   const [tab, setTab] = useState<'cola' | 'ajustes'>('cola');
-  const [reduceMotion, setReduceMotion] = useState(false);
-
-  useEffect(() => {
-    void AccessibilityInfo.isReduceMotionEnabled().then(setReduceMotion);
-  }, []);
+  const reduceMotion = useReduceMotion();
 
   return (
     <Modal
