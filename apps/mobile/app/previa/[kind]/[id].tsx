@@ -1,6 +1,6 @@
 import { Ionicons } from '@expo/vector-icons';
 import { formatBytes, formatDuration, type Selection, type Track } from '@dsmn/shared';
-import { Stack, useLocalSearchParams } from 'expo-router';
+import { router, Stack, useLocalSearchParams } from 'expo-router';
 import { FlatList, Pressable, StyleSheet, View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { Cover } from '../../../src/components/Cover.tsx';
@@ -41,6 +41,7 @@ export default function PreviewScreen() {
   const sel: Selection = { kind: kind === 'album' ? 'album' : 'playlist', id: id! };
   const marked = selection.some((s) => s.kind === sel.kind && s.id === sel.id);
   const onPhone = tracks.length > 0 && tracks.every((t) => downloadedIds.has(t.id));
+  const inLibrary = tracks.some((t) => downloadedIds.has(t.id));
 
   function listen(track: Track) {
     if (preview.playingId === track.id) return preview.stop();
@@ -81,6 +82,17 @@ export default function PreviewScreen() {
               variant={marked ? 'secondary' : 'primary'}
               onPress={() => toggle(sel)}
             />
+            {inLibrary && (
+              <Button
+                title="Abrir en la biblioteca"
+                icon="library-outline"
+                onPress={() =>
+                  kind === 'album'
+                    ? router.push({ pathname: '/album/[id]', params: { id: id! } })
+                    : router.push({ pathname: '/lista/[id]', params: { id: id! } })
+                }
+              />
+            )}
             <Text style={styles.hint}>
               {online === true
                 ? 'Tocá ▶ para escuchar 30 segundos sin bajar la canción.'

@@ -1,5 +1,5 @@
 import { Ionicons } from '@expo/vector-icons';
-import { formatDuration, type RepeatMode } from '@dsmn/shared';
+import { formatDuration, type RepeatMode, type Track } from '@dsmn/shared';
 import Slider from '@react-native-community/slider';
 import { router } from 'expo-router';
 import { useMemo, useState, type ComponentProps } from 'react';
@@ -7,6 +7,8 @@ import { Pressable, StyleSheet, useWindowDimensions, View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { Disc } from '../src/components/Disc.tsx';
 import { QueueSheet } from '../src/components/QueueSheet.tsx';
+import { TrackActions } from '../src/components/TrackActions.tsx';
+import { artistPageFor, libraryView } from '../src/core/library.ts';
 import { useApp } from '../src/state/AppContext.tsx';
 import { usePlayer, usePlayerSnapshot } from '../src/state/PlayerContext.tsx';
 import { Text } from '../src/ui/Text.tsx';
@@ -49,10 +51,15 @@ export default function Reproductor() {
   const player = usePlayer();
   const insets = useSafeAreaInsets();
   const { width } = useWindowDimensions();
-  const { catalog, setFavorite } = useApp();
+  const { catalog, downloadedIds, setFavorite } = useApp();
   const { current, queue, playing, positionMs, durationMs } = usePlayerSnapshot();
   const [seeking, setSeeking] = useState<number | null>(null);
   const [sheet, setSheet] = useState(false);
+  const [menu, setMenu] = useState<Track | null>(null);
+  const view = useMemo(
+    () => (catalog ? libraryView(catalog, downloadedIds) : null),
+    [catalog, downloadedIds],
+  );
   const tracks = useMemo(() => new Map((catalog?.tracks ?? []).map((t) => [t.id, t])), [catalog]);
   const albums = useMemo(() => new Map((catalog?.albums ?? []).map((a) => [a.id, a])), [catalog]);
 
@@ -69,7 +76,9 @@ export default function Reproductor() {
   const shown = seeking ?? positionMs;
   const disc = Math.min(300, width - 80);
   // Del catálogo y no de la canción que tiene el reproductor: así el corazón cambia apenas se toca.
-  const favorite = Boolean((tracks.get(current.id) ?? current).favoritedAt);
+  const shownTrack = tracks.get(current.id) ?? current;
+  const favorite = Boolean(shownTrack.favoritedAt);
+  const artistPage = view ? artistPageFor(shownTrack, view) : null;
 
   return (
     <View style={[styles.screen, { paddingTop: insets.top + 8, paddingBottom: insets.bottom + 16 }]}>
@@ -94,7 +103,14 @@ export default function Reproductor() {
             {album?.title ?? current.artist}
           </Text>
         </Pressable>
-        <View style={styles.round} />
+        <Pressable
+          onPress={() => setMenu(shownTrack)}
+          style={styles.round}
+          accessibilityRole="button"
+          accessibilityLabel="Más opciones para la canción que suena"
+        >
+          <Ionicons name="ellipsis-vertical" size={22} color={colors.text} />
+        </Pressable>
       </View>
 
       <View style={styles.main}>
@@ -105,9 +121,18 @@ export default function Reproductor() {
             <Text font="display" style={styles.title} numberOfLines={2}>
               {current.title}
             </Text>
-            <Text style={styles.soft} numberOfLines={1}>
-              {current.artist}
-            </Text>
+            <Pressable
+              disabled={!artistPage}
+              onPress={() =>
+                artistPage && router.push({ pathname: '/artista/[name]', params: { name: artistPage } })
+              }
+              accessibilityRole={artistPage ? 'link' : undefined}
+              accessibilityLabel={artistPage ? `Ir a ${artistPage}` : undefined}
+            >
+              <Text style={[styles.soft, artistPage && styles.link]} numberOfLines={1}>
+                {current.artist}
+              </Text>
+            </Pressable>
           </View>
           <Pressable
             style={styles.round}
@@ -202,6 +227,7 @@ export default function Reproductor() {
       </Pressable>
 
       <QueueSheet visible={sheet} onClose={() => setSheet(false)} />
+      <TrackActions track={menu} onClose={() => setMenu(null)} />
     </View>
   );
 }
@@ -217,6 +243,7 @@ const styles = StyleSheet.create({
   },
   muted: { color: colors.muted },
   soft: { color: colors.textSoft },
+  link: { textDecorationLine: 'underline' },
   strong: { fontWeight: '600' },
   header: { flexDirection: 'row', alignItems: 'center', gap: 8 },
   round: { width: 48, height: 48, borderRadius: 24, alignItems: 'center', justifyContent: 'center' },

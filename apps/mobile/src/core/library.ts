@@ -1,5 +1,7 @@
 import {
   buildArtistIndex,
+  creditsOf,
+  normalizeKey,
   resolveSelection,
   type Album,
   type ArtistIndexEntry,
@@ -73,4 +75,24 @@ export function selectionSummary(
 
 export function entrySize(catalog: Catalog, trackIds: string[]): number {
   return sizeLookup(catalog)(trackIds);
+}
+
+/** El artista de la canción con pantalla propia: uno de sus principales o, si no, cualquiera donde aparezca. */
+export function artistPageFor(track: Track, view: LibraryView): string | null {
+  const has = (a: ArtistEntry) => Object.values(a.sections).some((ids) => ids.includes(track.id));
+  const mains = new Set(
+    creditsOf(track)
+      .filter((c) => c.role === 'main')
+      .map((c) => normalizeKey(c.name)),
+  );
+  const own = view.artists.find((a) => mains.has(normalizeKey(a.name)) && has(a));
+  return (own ?? view.artists.find(has))?.name ?? null;
+}
+
+/** Los otros álbumes descargados del mismo artista del álbum, por año (sin año al final) y título. */
+export function moreFromArtist(view: LibraryView, album: Album): Album[] {
+  const key = normalizeKey(album.artist);
+  return view.albums
+    .filter((a) => a.id !== album.id && normalizeKey(a.artist) === key)
+    .sort((a, b) => (a.year ?? Infinity) - (b.year ?? Infinity) || a.title.localeCompare(b.title, 'es'));
 }

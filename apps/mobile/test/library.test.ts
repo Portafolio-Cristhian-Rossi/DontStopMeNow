@@ -1,5 +1,13 @@
 import { describe, expect, it } from 'vitest';
-import { artistDetails, entrySize, libraryView, selectionSummary } from '../src/core/library.ts';
+import type { Album } from '@dsmn/shared';
+import {
+  artistDetails,
+  artistPageFor,
+  entrySize,
+  libraryView,
+  moreFromArtist,
+  selectionSummary,
+} from '../src/core/library.ts';
 import { makeCatalog, makeTrack } from './helpers.ts';
 
 describe('libraryView', () => {
@@ -182,5 +190,61 @@ describe('artistDetails', () => {
         playIds: ['t3'],
       }),
     ).toBe('1 aparición');
+  });
+});
+
+describe('artistPageFor', () => {
+  const catalog = makeCatalog({
+    tracks: [
+      makeTrack('t1', {
+        artist: 'Zeta',
+        credits: [
+          { name: 'Björk', role: 'featured' },
+          { name: 'Zeta', role: 'main' },
+        ],
+      }),
+      makeTrack('t2', { artist: 'Björk' }),
+    ],
+    albums: [
+      { id: 'al1', title: 'Disco', artist: 'Zeta', year: null, coverId: null, trackIds: ['t1', 't2'] },
+    ],
+    playlists: [],
+  });
+
+  it('prefiere un artista principal con página', () => {
+    const view = libraryView(catalog, new Set(['t1', 't2']));
+    expect(artistPageFor(catalog.tracks[0]!, view)).toBe('Zeta');
+  });
+
+  it('sin la canción descargada no hay página', () => {
+    const view = libraryView(catalog, new Set(['t2']));
+    expect(artistPageFor(catalog.tracks[0]!, view)).toBeNull();
+  });
+});
+
+describe('moreFromArtist', () => {
+  const album = (id: string, artist: string, year: number | null = null): Album => ({
+    id,
+    title: id,
+    artist,
+    year,
+    coverId: null,
+    trackIds: [`${id}-t`],
+  });
+
+  it('trae los otros álbumes del mismo artista, por año y título', () => {
+    const albums = [
+      album('a', 'Artista', 2010),
+      album('c', 'artista ', null),
+      album('b', 'ARTISTA', 2001),
+      album('x', 'Otro'),
+    ];
+    const catalog = makeCatalog({
+      albums,
+      tracks: albums.map((a) => makeTrack(`${a.id}-t`, { albumId: a.id, artist: a.artist })),
+      playlists: [],
+    });
+    const view = libraryView(catalog, new Set(catalog.tracks.map((t) => t.id)));
+    expect(moreFromArtist(view, albums[0]!).map((a) => a.id)).toEqual(['b', 'c']);
   });
 });

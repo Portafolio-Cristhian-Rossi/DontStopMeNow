@@ -1,17 +1,19 @@
 import { formatDuration, type Track } from '@dsmn/shared';
-import { router, Stack, useLocalSearchParams } from 'expo-router';
+import { Link, router, Stack, useLocalSearchParams } from 'expo-router';
 import { useCallback, useState } from 'react';
-import { FlatList, Pressable, StyleSheet, View } from 'react-native';
+import { FlatList, Pressable, ScrollView, StyleSheet, View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
+import { AddToList } from '../../src/components/AddToList.tsx';
 import { Cover } from '../../src/components/Cover.tsx';
 import { MiniPlayer } from '../../src/components/MiniPlayer.tsx';
 import { PlayButtons } from '../../src/components/PlayButtons.tsx';
 import { TrackActions } from '../../src/components/TrackActions.tsx';
 import { TrackRow } from '../../src/components/TrackRow.tsx';
-import { libraryView } from '../../src/core/library.ts';
+import { libraryView, moreFromArtist } from '../../src/core/library.ts';
 import { plural } from '../../src/core/text.ts';
 import { useApp } from '../../src/state/AppContext.tsx';
 import { usePlayer } from '../../src/state/PlayerContext.tsx';
+import { Button } from '../../src/ui/Button.tsx';
 import { Text } from '../../src/ui/Text.tsx';
 import { colors } from '../../src/ui/theme.ts';
 
@@ -21,9 +23,12 @@ export default function AlbumScreen() {
   const player = usePlayer();
   const insets = useSafeAreaInsets();
   const [menu, setMenu] = useState<Track | null>(null);
+  const [adding, setAdding] = useState<string[] | null>(null);
   const openMenu = useCallback((track: Track) => setMenu(track), []);
-  const album = catalog ? libraryView(catalog, downloadedIds).albums.find((a) => a.id === id) : undefined;
-  if (!catalog || !album) return <Text style={styles.missing}>Álbum no encontrado</Text>;
+  const view = catalog ? libraryView(catalog, downloadedIds) : null;
+  const album = view?.albums.find((a) => a.id === id);
+  if (!catalog || !view || !album) return <Text style={styles.missing}>Álbum no encontrado</Text>;
+  const more = moreFromArtist(view, album);
 
   const byId = new Map(catalog.tracks.map((t) => [t.id, t]));
   const tracks = album.trackIds.flatMap((tid) => byId.get(tid) ?? []);
@@ -60,7 +65,34 @@ export default function AlbumScreen() {
               </Text>
             </View>
             <PlayButtons trackIds={ids} />
+            <Button title="Agregar a lista…" icon="add" onPress={() => setAdding(ids)} />
           </View>
+        }
+        ListFooterComponent={
+          more.length > 0 ? (
+            <View style={styles.more}>
+              <Text font="display" style={styles.moreTitle} accessibilityRole="header">
+                Más de {album.artist}
+              </Text>
+              <ScrollView
+                horizontal
+                showsHorizontalScrollIndicator={false}
+                contentContainerStyle={styles.moreRow}
+              >
+                {more.map((a) => (
+                  <Link key={a.id} href={{ pathname: '/album/[id]', params: { id: a.id } }} asChild>
+                    <Pressable style={styles.moreItem} accessibilityRole="link" accessibilityLabel={a.title}>
+                      <Cover coverId={a.coverId} title={a.title} size={120} />
+                      <Text style={styles.moreName} numberOfLines={2}>
+                        {a.title}
+                      </Text>
+                      {a.year ? <Text style={styles.details}>{a.year}</Text> : null}
+                    </Pressable>
+                  </Link>
+                ))}
+              </ScrollView>
+            </View>
+          ) : undefined
         }
         renderItem={({ item, index }) => (
           <TrackRow
@@ -73,6 +105,7 @@ export default function AlbumScreen() {
         )}
       />
       <TrackActions track={menu} showAlbum={false} onClose={() => setMenu(null)} />
+      <AddToList trackIds={adding} onClose={() => setAdding(null)} />
       <MiniPlayer standalone />
     </View>
   );
@@ -93,5 +126,10 @@ const styles = StyleSheet.create({
   },
   title: { fontSize: 28, fontWeight: '800', textAlign: 'center', lineHeight: 32 },
   details: { color: colors.textSoft, textAlign: 'center' },
+  more: { gap: 12, paddingTop: 24, paddingHorizontal: 12 },
+  moreTitle: { fontSize: 20, fontWeight: '700' },
+  moreRow: { gap: 12 },
+  moreItem: { width: 120, gap: 4 },
+  moreName: { fontSize: 14, fontWeight: '500' },
   artistLink: { color: colors.text, fontWeight: '600', textAlign: 'center', textDecorationLine: 'underline' },
 });

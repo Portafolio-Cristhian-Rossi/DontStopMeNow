@@ -1,10 +1,10 @@
 import { Ionicons } from '@expo/vector-icons';
-import { creditsOf, normalizeKey, type Catalog, type Track } from '@dsmn/shared';
+import type { Track } from '@dsmn/shared';
 import { router } from 'expo-router';
 import { useState, type ComponentProps } from 'react';
 import { Modal, Pressable, StyleSheet, View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
-import { libraryView, type ArtistEntry } from '../core/library.ts';
+import { artistPageFor, libraryView } from '../core/library.ts';
 import { useApp } from '../state/AppContext.tsx';
 import { usePlayer } from '../state/PlayerContext.tsx';
 import { useReduceMotion } from '../ui/motion.ts';
@@ -54,7 +54,10 @@ export function TrackActions({
 }) {
   const player = usePlayer();
   const app = useApp();
-  const artistName = track && showArtist ? artistOf(track, app.catalog, app.downloadedIds) : null;
+  const artistName =
+    track && showArtist && app.catalog
+      ? artistPageFor(track, libraryView(app.catalog, app.downloadedIds))
+      : null;
   const [adding, setAdding] = useState<string[] | null>(null);
   const insets = useSafeAreaInsets();
   const reduceMotion = useReduceMotion();
@@ -192,17 +195,3 @@ const styles = StyleSheet.create({
   actionText: { fontSize: 16, fontWeight: '500' },
   pressed: { backgroundColor: colors.surface3 },
 });
-
-/** El artista de la canción con pantalla propia: uno de sus principales o, si no, cualquiera donde aparezca. */
-function artistOf(track: Track, catalog: Catalog | null, downloadedIds: Set<string>): string | null {
-  if (!catalog) return null;
-  const artists = libraryView(catalog, downloadedIds).artists;
-  const has = (a: ArtistEntry) => Object.values(a.sections).some((ids) => ids.includes(track.id));
-  const mains = new Set(
-    creditsOf(track)
-      .filter((c) => c.role === 'main')
-      .map((c) => normalizeKey(c.name)),
-  );
-  const own = artists.find((a) => mains.has(normalizeKey(a.name)) && has(a));
-  return (own ?? artists.find(has))?.name ?? null;
-}
