@@ -84,6 +84,7 @@ export async function startServer(opts: { desktopApp?: boolean } = {}): Promise<
   const updater = createUpdater({
     current: VERSION,
     supported: updateSupported,
+    desktopApp,
     installDir,
     exeName,
     assetName: `DontStopMeNow-windows-${process.arch}.zip`,
@@ -150,7 +151,9 @@ export async function startServer(opts: { desktopApp?: boolean } = {}): Promise<
     .then(() => watcher.sync())
     .catch((err) => app.log.error(err, 'Falló el escaneo inicial'));
 
-  const bonjour = new Bonjour();
+  // Sin esto, una respuesta mDNS que no se puede mandar (al volver de suspender, al cambiar de WiFi) lanza y
+  // tumba el programa.
+  const bonjour = new Bonjour({}, (err: Error) => app.log.warn(err, 'Falló una respuesta mDNS'));
   const mdns = publishService({
     bonjour,
     serverId,

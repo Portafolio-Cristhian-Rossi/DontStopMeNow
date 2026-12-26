@@ -5,6 +5,7 @@ import { REMOTE, makeApp } from '../helpers/app.ts';
 
 const STATUS: UpdateStatus = {
   supported: true,
+  desktopApp: false,
   current: '0.1.0',
   latest: { version: '0.2.0', notes: '', url: 'https://gh.test/r', publishedAt: '' },
   available: true,

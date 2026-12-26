@@ -91,3 +91,24 @@ export function shortError(err: unknown): string {
   const text = err instanceof Error ? err.message : String(err);
   return text.split('\n')[0]!.trim();
 }
+
+/** Afuera solo se abren páginas web: nada de file://, ms-msdt:, search-ms: ni otros que ejecutan programas. */
+export function isSafeExternal(url: string): boolean {
+  try {
+    const { protocol } = new URL(url);
+    return protocol === 'https:' || protocol === 'http:';
+  } catch {
+    return false;
+  }
+}
+
+/** Espera la promesa hasta `ms`; nunca falla (se usa para cerrar: lo que no cierra a tiempo, se abandona). */
+export function withTimeout(p: Promise<unknown>, ms: number): Promise<void> {
+  return new Promise((resolve) => {
+    const timer = setTimeout(resolve, ms);
+    p.catch(() => {}).finally(() => {
+      clearTimeout(timer);
+      resolve();
+    });
+  });
+}

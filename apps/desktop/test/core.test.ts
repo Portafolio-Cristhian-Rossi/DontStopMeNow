@@ -1,5 +1,14 @@
-import { describe, expect, it } from 'vitest';
-import { appUrl, fitBounds, isAppUrl, launchedHidden, readWindowState, shortError } from '../src/core.ts';
+import { describe, expect, it, vi } from 'vitest';
+import {
+  appUrl,
+  fitBounds,
+  isAppUrl,
+  launchedHidden,
+  readWindowState,
+  shortError,
+  isSafeExternal,
+  withTimeout,
+} from '../src/core.ts';
 
 describe('launchedHidden', () => {
   it('al iniciar con Windows arranca sin ventana, solo junto al reloj', () => {
@@ -75,5 +84,39 @@ describe('shortError', () => {
       ),
     ).toBe('Cannot find latest.yml in the latest release artifacts');
     expect(shortError('algo')).toBe('algo');
+  });
+});
+
+describe('isSafeExternal', () => {
+  it('solo abre páginas web afuera; nada de archivos ni protocolos que ejecuten cosas', () => {
+    expect(isSafeExternal('https://github.com/x')).toBe(true);
+    expect(isSafeExternal('http://ejemplo.com')).toBe(true);
+    expect(isSafeExternal('file://\\\\host\\share\\x.exe')).toBe(false);
+    expect(isSafeExternal('ms-msdt:/id PCWDiagnostic')).toBe(false);
+    expect(isSafeExternal('search-ms:query=x')).toBe(false);
+    expect(isSafeExternal('javascript:alert(1)')).toBe(false);
+    expect(isSafeExternal('no es url')).toBe(false);
+  });
+});
+
+describe('withTimeout', () => {
+  it('"Salir" no se queda colgado si el servidor no termina de cerrar', async () => {
+    vi.useFakeTimers();
+    try {
+      let late = false;
+      const p = withTimeout(new Promise<void>(() => {}), 5000).then(() => (late = true));
+      await vi.advanceTimersByTimeAsync(4999);
+      expect(late).toBe(false);
+      await vi.advanceTimersByTimeAsync(1);
+      await p;
+      expect(late).toBe(true);
+    } finally {
+      vi.useRealTimers();
+    }
+  });
+
+  it('si termina antes, no espera ni falla aunque el cierre falle', async () => {
+    await expect(withTimeout(Promise.resolve(), 5000)).resolves.toBeUndefined();
+    await expect(withTimeout(Promise.reject(new Error('x')), 5000)).resolves.toBeUndefined();
   });
 });

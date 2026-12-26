@@ -28,6 +28,8 @@ export interface UpdaterDeps {
   current: string;
   /** Solo el ejecutable de Windows se reemplaza solo. */
   supported: boolean;
+  /** Dentro de la app de escritorio: la actualiza ella misma, acá solo se informa. */
+  desktopApp?: boolean;
   /** Carpeta del ejecutable en uso. */
   installDir: string;
   /** Nombre del ejecutable en uso (por si alguien lo renombró). */
@@ -75,6 +77,7 @@ export function createUpdater(deps: UpdaterDeps): Updater {
   function status(): UpdateStatus {
     return {
       supported: deps.supported,
+      desktopApp: deps.desktopApp ?? false,
       current: deps.current,
       latest: release
         ? {

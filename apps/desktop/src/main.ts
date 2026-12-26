@@ -10,13 +10,17 @@ import {
   HIDDEN_ARG,
   isAppUrl,
   launchedHidden,
+  isSafeExternal,
   readWindowState,
   shortError,
+  withTimeout,
   type WindowState,
 } from './core.ts';
 
 const APP_ID = 'com.dontstopmenow.app';
 const UPDATE_EVERY_MS = 6 * 60 * 60 * 1000;
+/** Lo que se espera a que el servidor cierre prolijo antes de salir igual. */
+const CLOSE_WAIT_MS = 5000;
 
 // Lo de Electron (caché, ventana) en una subcarpeta de la carpeta de datos del servidor (%APPDATA%\DontStopMeNow,
 // o DSMN_DATA_DIR para probar), así no se mezcla con la biblioteca, las listas y los celulares vinculados.
@@ -97,13 +101,13 @@ function showWindow(): void {
   w.once('ready-to-show', () => w.show());
   // Los enlaces de afuera (GitHub, la página de una versión) van al navegador, no a esta ventana.
   w.webContents.setWindowOpenHandler(({ url }) => {
-    if (!isAppUrl(url, port)) void shell.openExternal(url);
+    if (!isAppUrl(url, port)) openOutside(url);
     return { action: 'deny' };
   });
   w.webContents.on('will-navigate', (event, url) => {
     if (isAppUrl(url, port)) return;
     event.preventDefault();
-    void shell.openExternal(url);
+    openOutside(url);
   });
   w.on('close', () => {
     saveState({ bounds: w.getNormalBounds(), maximized: w.isMaximized() });
@@ -122,7 +126,18 @@ function showWindow(): void {
       saveState({ closedOnce: true });
     }
   });
-  void w.loadURL(appUrl(port));
+  w.loadURL(appUrl(port)).catch((err: unknown) => log('No se pudo cargar la ventana:', shortError(err)));
+}
+
+/** Enlaces de afuera, al navegador; solo páginas web (nada que ejecute programas). */
+function openOutside(url: string): void {
+  if (!isSafeExternal(url)) return;
+  shell.openExternal(url).catch((err: unknown) => log('No se pudo abrir el enlace:', shortError(err)));
+}
+
+/** Cierra el servidor prolijo (base de datos, descargas), esperando como mucho CLOSE_WAIT_MS. */
+function closeServer(): Promise<void> {
+  return withTimeout(server?.close() ?? Promise.resolve(), CLOSE_WAIT_MS);
 }
 
 function autostartOn(): boolean {
@@ -138,8 +153,16 @@ function refreshTrayMenu(): void {
         ? [
             {
               label: `Reiniciar para actualizar a la ${updateReady}`,
-              // Silencioso y vuelve a abrir el programa; before-quit cierra el servidor antes.
-              click: () => autoUpdater.quitAndInstall(true, true),
+              // Primero se cierra el servidor: el instalador cierra el programa a la fuerza al poco rato. Después
+              // instala en silencio y vuelve a abrir el programa.
+              click: () => {
+                if (closed) return;
+                closed = true;
+                void closeServer().then(() => {
+                  readyToQuit = true;
+                  autoUpdater.quitAndInstall(true, true);
+                });
+              },
             },
           ]
         : []),
@@ -172,6 +195,8 @@ function setupUpdates(): void {
   autoUpdater.logger = null;
   autoUpdater.on('error', (err) => log('Falló la búsqueda de actualizaciones:', shortError(err)));
   autoUpdater.on('update-downloaded', (info) => {
+    // electron-updater lo repite en cada búsqueda si el instalador ya estaba bajado: se avisa una vez.
+    if (updateReady === info.version) return;
     updateReady = info.version;
     refreshTrayMenu();
     tray?.displayBalloon({
@@ -182,14 +207,17 @@ function setupUpdates(): void {
     });
   });
   const check = () =>
-    void autoUpdater
-      .checkForUpdates()
-      .catch((err) => log('Falló la búsqueda de actualizaciones:', shortError(err)));
+    // El error también llega a autoUpdater.on('error'), que es donde se anota.
+    void autoUpdater.checkForUpdates().catch(() => {});
   setTimeout(check, 10_000);
   setInterval(check, UPDATE_EVERY_MS);
 }
 
 let readyToQuit = false;
+
+// Un error inesperado se anota en registro.log en vez de abrir el cartel de error de Electron.
+process.on('uncaughtException', (err) => log('Error inesperado:', err));
+process.on('unhandledRejection', (err) => log('Error inesperado:', err));
 
 // Una sola copia: abrir el acceso directo con el programa andando trae su ventana.
 if (!app.requestSingleInstanceLock()) {
@@ -204,12 +232,10 @@ if (!app.requestSingleInstanceLock()) {
     event.preventDefault();
     if (closed) return; // ya se está cerrando
     closed = true;
-    void (server?.close() ?? Promise.resolve())
-      .catch((err) => log('Falló el cierre', err))
-      .finally(() => {
-        readyToQuit = true;
-        app.quit();
-      });
+    void closeServer().then(() => {
+      readyToQuit = true;
+      app.quit();
+    });
   });
 
   void app.whenReady().then(async () => {
