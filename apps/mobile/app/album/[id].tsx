@@ -6,12 +6,14 @@ import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { AddToList } from '../../src/components/AddToList.tsx';
 import { Cover } from '../../src/components/Cover.tsx';
 import { MiniPlayer } from '../../src/components/MiniPlayer.tsx';
+import { PickBar } from '../../src/components/PickBar.tsx';
 import { PlayButtons } from '../../src/components/PlayButtons.tsx';
 import { TrackActions } from '../../src/components/TrackActions.tsx';
 import { TrackRow } from '../../src/components/TrackRow.tsx';
 import { libraryView, moreFromArtist } from '../../src/core/library.ts';
 import { plural } from '../../src/core/text.ts';
 import { useApp } from '../../src/state/AppContext.tsx';
+import { usePicker } from '../../src/state/usePicker.ts';
 import { usePlayer } from '../../src/state/PlayerContext.tsx';
 import { Button } from '../../src/ui/Button.tsx';
 import { Text } from '../../src/ui/Text.tsx';
@@ -25,6 +27,7 @@ export default function AlbumScreen() {
   const [menu, setMenu] = useState<Track | null>(null);
   const [adding, setAdding] = useState<string[] | null>(null);
   const openMenu = useCallback((track: Track) => setMenu(track), []);
+  const picker = usePicker();
   const view = catalog ? libraryView(catalog, downloadedIds) : null;
   const album = view?.albums.find((a) => a.id === id);
   if (!catalog || !view || !album) return <Text style={styles.missing}>Álbum no encontrado</Text>;
@@ -100,13 +103,24 @@ export default function AlbumScreen() {
             number={item.trackNo ?? index + 1}
             meta={formatDuration(item.durationMs)}
             onMenu={openMenu}
-            onPress={() => player.playList(ids, index)}
+            picking={picker.picking}
+            picked={picker.picking && picker.picked.includes(item.id)}
+            onPress={() => (picker.picking ? picker.toggle(item.id) : player.playList(ids, index))}
           />
         )}
       />
-      <TrackActions track={menu} showAlbum={false} onClose={() => setMenu(null)} />
+      <TrackActions
+        track={menu}
+        showAlbum={false}
+        onPickMany={(t) => picker.start(t.id)}
+        onClose={() => setMenu(null)}
+      />
       <AddToList trackIds={adding} onClose={() => setAdding(null)} />
-      <MiniPlayer standalone />
+      {picker.picking ? (
+        <PickBar trackIds={picker.picked} onClear={picker.clear} />
+      ) : (
+        <MiniPlayer standalone />
+      )}
     </View>
   );
 }

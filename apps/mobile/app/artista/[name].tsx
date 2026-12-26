@@ -6,12 +6,14 @@ import { FlatList, Pressable, SectionList, StyleSheet, View } from 'react-native
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { Cover } from '../../src/components/Cover.tsx';
 import { MiniPlayer } from '../../src/components/MiniPlayer.tsx';
+import { PickBar } from '../../src/components/PickBar.tsx';
 import { PlayButtons } from '../../src/components/PlayButtons.tsx';
 import { TrackActions } from '../../src/components/TrackActions.tsx';
 import { TrackRow } from '../../src/components/TrackRow.tsx';
 import { libraryView } from '../../src/core/library.ts';
 import { plural } from '../../src/core/text.ts';
 import { useApp } from '../../src/state/AppContext.tsx';
+import { usePicker } from '../../src/state/usePicker.ts';
 import { usePlayer } from '../../src/state/PlayerContext.tsx';
 import { Text } from '../../src/ui/Text.tsx';
 import { colors } from '../../src/ui/theme.ts';
@@ -45,6 +47,7 @@ export default function ArtistScreen() {
   const insets = useSafeAreaInsets();
   const [menu, setMenu] = useState<Track | null>(null);
   const openMenu = useCallback((track: Track) => setMenu(track), []);
+  const picker = usePicker();
   const view = useMemo(
     () => (catalog ? libraryView(catalog, downloadedIds) : null),
     [catalog, downloadedIds],
@@ -150,12 +153,23 @@ export default function ArtistScreen() {
               .filter(Boolean)
               .join(' · ')}
             onMenu={openMenu}
-            onPress={() => player.playList(section.ids, index)}
+            picking={picker.picking}
+            picked={picker.picking && picker.picked.includes(item.id)}
+            onPress={() => (picker.picking ? picker.toggle(item.id) : player.playList(section.ids, index))}
           />
         )}
       />
-      <TrackActions track={menu} showArtist={false} onClose={() => setMenu(null)} />
-      <MiniPlayer standalone />
+      <TrackActions
+        track={menu}
+        showArtist={false}
+        onPickMany={(t) => picker.start(t.id)}
+        onClose={() => setMenu(null)}
+      />
+      {picker.picking ? (
+        <PickBar trackIds={picker.picked} onClear={picker.clear} />
+      ) : (
+        <MiniPlayer standalone />
+      )}
     </View>
   );
 }

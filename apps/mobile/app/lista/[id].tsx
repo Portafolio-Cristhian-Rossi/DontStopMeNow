@@ -5,12 +5,14 @@ import { useCallback, useState } from 'react';
 import { Alert, FlatList, StyleSheet, View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { MiniPlayer } from '../../src/components/MiniPlayer.tsx';
+import { PickBar } from '../../src/components/PickBar.tsx';
 import { NameDialog } from '../../src/components/NameDialog.tsx';
 import { PlayButtons } from '../../src/components/PlayButtons.tsx';
 import { TrackActions } from '../../src/components/TrackActions.tsx';
 import { TrackRow } from '../../src/components/TrackRow.tsx';
 import { FAVORITES_ID, libraryView } from '../../src/core/library.ts';
 import { useApp } from '../../src/state/AppContext.tsx';
+import { usePicker } from '../../src/state/usePicker.ts';
 import { usePlayer } from '../../src/state/PlayerContext.tsx';
 import { Button } from '../../src/ui/Button.tsx';
 import { Text } from '../../src/ui/Text.tsx';
@@ -25,6 +27,7 @@ export default function PlaylistScreen() {
   const [menu, setMenu] = useState<Track | null>(null);
   const [renaming, setRenaming] = useState(false);
   const openMenu = useCallback((track: Track) => setMenu(track), []);
+  const picker = usePicker();
   const view = catalog ? libraryView(catalog, downloadedIds) : null;
   const isFavorites = id === FAVORITES_ID;
   // Del catálogo completo (no solo lo bajado): una lista recién creada en el celular puede estar vacía.
@@ -121,13 +124,16 @@ export default function PlaylistScreen() {
             track={item}
             number={index + 1}
             onMenu={openMenu}
-            onPress={() => player.playList(ids, index)}
+            picking={picker.picking}
+            picked={picker.picking && picker.picked.includes(item.id)}
+            onPress={() => (picker.picking ? picker.toggle(item.id) : player.playList(ids, index))}
           />
         )}
       />
       <TrackActions
         track={menu}
         playlistId={editable ? playlist!.id : undefined}
+        onPickMany={(t) => picker.start(t.id)}
         onClose={() => setMenu(null)}
       />
       {renaming && (
@@ -139,7 +145,11 @@ export default function PlaylistScreen() {
           onSubmit={(name) => renamePlaylist(playlist!.id, name)}
         />
       )}
-      <MiniPlayer standalone />
+      {picker.picking ? (
+        <PickBar trackIds={picker.picked} onClear={picker.clear} />
+      ) : (
+        <MiniPlayer standalone />
+      )}
     </View>
   );
 }

@@ -6,9 +6,11 @@ import { FlatList, Pressable, StyleSheet, useWindowDimensions, View } from 'reac
 import { Cover } from '../../src/components/Cover.tsx';
 import { ScreenHeader } from '../../src/components/ScreenHeader.tsx';
 import { TrackActions } from '../../src/components/TrackActions.tsx';
+import { PickBar } from '../../src/components/PickBar.tsx';
 import { TrackRow } from '../../src/components/TrackRow.tsx';
 import { artistDetails, libraryView } from '../../src/core/library.ts';
 import { useApp } from '../../src/state/AppContext.tsx';
+import { usePicker } from '../../src/state/usePicker.ts';
 import { usePlayer } from '../../src/state/PlayerContext.tsx';
 import { Button } from '../../src/ui/Button.tsx';
 import { Text } from '../../src/ui/Text.tsx';
@@ -50,6 +52,7 @@ export default function Biblioteca() {
   );
   const artists = useMemo(() => (view?.artists ?? []).filter((a) => matches(a.name)), [view, matches]);
   const openMenu = useCallback((track: Track) => setMenu(track), []);
+  const picker = usePicker();
 
   if (!view || view.tracks.length === 0) {
     return (
@@ -201,17 +204,22 @@ export default function Biblioteca() {
             <TrackRow
               track={item}
               onMenu={openMenu}
+              picking={picker.picking}
+              picked={picker.picking && picker.picked.includes(item.id)}
               onPress={() =>
-                player.playList(
-                  songs.map((t) => t.id),
-                  index,
-                )
+                picker.picking
+                  ? picker.toggle(item.id)
+                  : player.playList(
+                      songs.map((t) => t.id),
+                      index,
+                    )
               }
             />
           )}
         />
       )}
-      <TrackActions track={menu} onClose={() => setMenu(null)} />
+      <TrackActions track={menu} onPickMany={(t) => picker.start(t.id)} onClose={() => setMenu(null)} />
+      <PickBar trackIds={picker.picked} onClear={picker.clear} />
     </View>
   );
 }

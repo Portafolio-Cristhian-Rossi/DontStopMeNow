@@ -19,6 +19,9 @@ interface Props {
   onMenu(track: Track): void;
   /** Texto debajo del título; por defecto, el artista. */
   meta?: string;
+  /** Modo "Elegir varias": tocar marca o desmarca (lo decide `onPress`), con un círculo en vez del número. */
+  picking?: boolean;
+  picked?: boolean;
 }
 
 function Equalizer() {
@@ -32,21 +35,36 @@ function Equalizer() {
 }
 
 /** Fila de canción: número o portada, título, marcas de versión, corazón si es favorita y el menú "⋯". */
-export const TrackRow = memo(function TrackRow({ track, number, onPress, onMenu, meta }: Props) {
+export const TrackRow = memo(function TrackRow({
+  track,
+  number,
+  onPress,
+  onMenu,
+  meta,
+  picking = false,
+  picked = false,
+}: Props) {
   const active = useCurrentTrackId() === track.id;
   const marks = trackMarks(track);
   return (
-    <View style={[styles.row, active && styles.rowActive]}>
+    <View style={[styles.row, active && !picking && styles.rowActive, picked && styles.rowPicked]}>
       <PressableScale
         style={styles.main}
         onPress={onPress}
-        onLongPress={() => onMenu(track)}
-        accessibilityRole="button"
-        accessibilityLabel={`Reproducir ${track.title}`}
-        accessibilityHint="Mantené apretado para más opciones"
+        onLongPress={picking ? undefined : () => onMenu(track)}
+        accessibilityRole={picking ? 'checkbox' : 'button'}
+        accessibilityState={picking ? { checked: picked } : undefined}
+        accessibilityLabel={picking ? track.title : `Reproducir ${track.title}`}
+        accessibilityHint={picking ? undefined : 'Mantené apretado para más opciones'}
       >
         <View style={styles.lead}>
-          {active ? (
+          {picking ? (
+            <Ionicons
+              name={picked ? 'checkmark-circle' : 'ellipse-outline'}
+              size={26}
+              color={picked ? colors.accent : colors.muted}
+            />
+          ) : active ? (
             <Equalizer />
           ) : number !== undefined ? (
             <Text font="mono" style={styles.number}>
@@ -73,14 +91,16 @@ export const TrackRow = memo(function TrackRow({ track, number, onPress, onMenu,
           <Ionicons name="heart" size={16} color={colors.accent} accessibilityLabel="Favorita" />
         ) : null}
       </PressableScale>
-      <Pressable
-        style={styles.more}
-        onPress={() => onMenu(track)}
-        accessibilityRole="button"
-        accessibilityLabel={`Más opciones para ${track.title}`}
-      >
-        <Ionicons name="ellipsis-vertical" size={18} color={colors.muted} />
-      </Pressable>
+      {!picking && (
+        <Pressable
+          style={styles.more}
+          onPress={() => onMenu(track)}
+          accessibilityRole="button"
+          accessibilityLabel={`Más opciones para ${track.title}`}
+        >
+          <Ionicons name="ellipsis-vertical" size={18} color={colors.muted} />
+        </Pressable>
+      )}
     </View>
   );
 });
@@ -88,6 +108,7 @@ export const TrackRow = memo(function TrackRow({ track, number, onPress, onMenu,
 const styles = StyleSheet.create({
   row: { flexDirection: 'row', alignItems: 'center', minHeight: 60, paddingLeft: 12, borderRadius: 14 },
   rowActive: { backgroundColor: colors.surface },
+  rowPicked: { backgroundColor: colors.surface },
   main: { flex: 1, minWidth: 0, flexDirection: 'row', alignItems: 'center', gap: 12, minHeight: 60 },
   lead: { width: 44, alignItems: 'center', justifyContent: 'center' },
   number: { fontSize: 13, color: colors.faint },

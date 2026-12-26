@@ -8,7 +8,16 @@ import { colors, radius } from '../ui/theme.ts';
 import { NameDialog } from './NameDialog.tsx';
 
 /** Hoja "Agregar a lista": las listas propias (no las de carpeta) y crear una nueva con estas canciones. */
-export function AddToList({ trackIds, onClose }: { trackIds: string[] | null; onClose(): void }) {
+export function AddToList({
+  trackIds,
+  onClose,
+  onAdded,
+}: {
+  trackIds: string[] | null;
+  onClose(): void;
+  /** Después de agregarlas a una lista (existente o nueva); no se llama si se cancela. */
+  onAdded?(): void;
+}) {
   const { catalog, addToPlaylist, createPlaylist } = useApp();
   const insets = useSafeAreaInsets();
   const [naming, setNaming] = useState<string[] | null>(null);
@@ -67,6 +76,7 @@ export function AddToList({ trackIds, onClose }: { trackIds: string[] | null; on
                     onPress={() => {
                       onClose();
                       addToPlaylist(item.id, trackIds);
+                      onAdded?.();
                       done(`Agregada a ${item.name}`);
                     }}
                     accessibilityRole="button"
@@ -100,6 +110,7 @@ export function AddToList({ trackIds, onClose }: { trackIds: string[] | null; on
           onClose={() => setNaming(null)}
           onSubmit={(name) => {
             createPlaylist(name, naming);
+            onAdded?.();
             done(`Lista ${name} creada`);
           }}
         />

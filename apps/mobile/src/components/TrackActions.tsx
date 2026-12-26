@@ -43,6 +43,7 @@ export function TrackActions({
   showAlbum = true,
   showArtist = true,
   playlistId,
+  onPickMany,
   onClose,
 }: {
   track: Track | null;
@@ -50,6 +51,8 @@ export function TrackActions({
   /** "Ir al artista"; se oculta en la pantalla del propio artista. */
   showArtist?: boolean;
   playlistId?: string;
+  /** Con esto aparece "Elegir varias", que arranca la selección desde esta canción. */
+  onPickMany?(track: Track): void;
   onClose(): void;
 }) {
   const player = usePlayer();
@@ -110,6 +113,13 @@ export function TrackActions({
               label="Agregar a lista…"
               onPress={run(() => setAdding([track.id]))}
             />
+            {onPickMany && (
+              <Action
+                icon="checkmark-done-outline"
+                label="Elegir varias"
+                onPress={run(() => onPickMany(track))}
+              />
+            )}
             {playlistId && (
               <Action
                 icon="remove-circle-outline"
