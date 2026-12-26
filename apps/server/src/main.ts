@@ -129,7 +129,7 @@ export async function startServer(opts: { desktopApp?: boolean } = {}): Promise<
   } catch (err) {
     await watcher.close();
     db.close();
-    if (desktopApp) throw new Error(startupErrorMessage(err, config.port, true));
+    if (desktopApp) throw new Error(startupErrorMessage(err, config.port, true), { cause: err });
     // Doble clic con el programa ya abierto: se abre la web del que ya está andando.
     if ((err as NodeJS.ErrnoException).code === 'EADDRINUSE' && (await isRunningServer(config.port))) {
       console.log(`DontStopMeNow ya está abierto en http://localhost:${config.port}`);
