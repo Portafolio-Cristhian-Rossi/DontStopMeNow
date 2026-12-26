@@ -31,7 +31,7 @@ export interface AppDeps {
 
 export function buildApp(
   deps: AppDeps,
-  opts: { logger?: boolean | { level: string } } = {},
+  opts: { logger?: boolean | { level: string; file?: string } } = {},
 ): FastifyInstance {
   const app = Fastify({
     logger: opts.logger ?? false,

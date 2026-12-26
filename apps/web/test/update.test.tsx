@@ -7,6 +7,7 @@ import { callsTo, fakeServer, makeCatalog, renderWithProviders } from './utils.t
 
 const UP_TO_DATE: UpdateStatus = {
   supported: true,
+  desktopApp: false,
   current: '0.1.0',
   latest: { version: '0.1.0', notes: '', url: 'https://gh.test/r/v0.1.0', publishedAt: '' },
   available: false,
@@ -54,6 +55,16 @@ describe('actualización del programa', () => {
     expect(callsTo(server, 'POST', '/api/admin/update/apply')[0]?.body).toEqual({ version: '0.2.0' });
     expect(await screen.findByText('Bajando la versión 0.2.0… 50%')).toBeInTheDocument();
     expect(screen.getByRole('button', { name: 'Actualizar ahora' })).toBeDisabled();
+  });
+
+  it('en la app de escritorio explica que se actualiza sola (y no la manda a GitHub)', async () => {
+    setup({ ...UP_TO_DATE, supported: false, desktopApp: true });
+    expect(
+      await screen.findByText(/La app se actualiza sola: baja las versiones nuevas y las instala al salir/),
+    ).toBeInTheDocument();
+    expect(
+      screen.queryByText(/La actualización automática es del programa de Windows/),
+    ).not.toBeInTheDocument();
   });
 
   it('muestra el motivo si no se puede instalar', async () => {

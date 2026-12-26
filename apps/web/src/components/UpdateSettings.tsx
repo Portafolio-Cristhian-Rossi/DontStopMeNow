@@ -109,7 +109,14 @@ export function UpdateSettings() {
         )}
       </div>
 
-      {!s.supported && (
+      {s.desktopApp && (
+        <p className="muted">
+          La app se actualiza sola: baja las versiones nuevas y las instala al salir. Para instalarla antes,
+          usá «Reiniciar para actualizar» en el ícono junto al reloj.
+        </p>
+      )}
+
+      {!s.supported && !s.desktopApp && (
         <p className="muted">
           La actualización automática es del programa de Windows. Las versiones nuevas están en{' '}
           <a href={s.releasesUrl} target="_blank" rel="noreferrer">

@@ -262,6 +262,8 @@ export type UpdatePhase = z.infer<typeof UpdatePhaseSchema>;
 export const UpdateStatusSchema = z.object({
   /** Solo el ejecutable de Windows se actualiza solo; en desarrollo o en Docker es false. */
   supported: z.boolean(),
+  /** Corre dentro de la app de escritorio de Windows, que se actualiza sola por su cuenta (no por acá). */
+  desktopApp: z.boolean().default(false),
   current: z.string(),
   /** Última versión publicada en GitHub, o null si todavía no se consultó. */
   latest: z

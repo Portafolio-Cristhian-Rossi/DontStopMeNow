@@ -182,6 +182,13 @@ describe('actualizador', () => {
     await settled(updater);
   });
 
+  it('dentro de la app de escritorio lo dice: esa app se actualiza sola por su cuenta', async () => {
+    const { updater } = await setup({ supported: false, desktopApp: true });
+    expect(updater.status()).toMatchObject({ supported: false, desktopApp: true });
+    const plain = await setup();
+    expect(plain.updater.status().desktopApp).toBe(false);
+  });
+
   it('al arrancar borra los .old que dejó la actualización y la carpeta de trabajo', async () => {
     const dir = await makeInstall();
     await writeFile(join(dir, 'DontStopMeNow.exe.old'), 'viejo');

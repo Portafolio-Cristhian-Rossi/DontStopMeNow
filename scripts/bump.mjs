@@ -10,7 +10,7 @@ if (!version || !/^\d+\.\d+\.\d+$/.test(version)) {
   process.exit(2);
 }
 
-const WORKSPACES = ['apps/server', 'apps/web', 'apps/mobile', 'packages/shared'];
+const WORKSPACES = ['apps/server', 'apps/web', 'apps/mobile', 'apps/desktop', 'packages/shared'];
 
 /**
  * Reemplaza en el texto en vez de reescribir el JSON entero: así no cambia el formato que deja prettier.

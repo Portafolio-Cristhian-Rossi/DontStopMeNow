@@ -7,31 +7,27 @@ de los archivos, y una app Android que sincroniza los álbumes y listas que elij
 
 ### Windows
 
-1. Bajá `DontStopMeNow-windows-x64.zip` desde la página de
-   [Releases](https://github.com/Portafolio-Cristhian-Rossi/DontStopMeNow/releases) (o, si todavía no hay una
-   versión publicada, desde el artefacto de la última ejecución del workflow **Release** en la pestaña
-   Actions; GitHub lo baja comprimido otra vez, así que adentro está el `.zip` de arriba).
-2. Descomprimilo en una carpeta propia, por ejemplo `C:\Programas\DontStopMeNow`.
-3. Doble clic en `DontStopMeNow.exe`. Si aparece **"Windows protegió su PC"** (el programa no está firmado
-   digitalmente), tocá **Más información → Ejecutar de todas formas**. En Windows 11 con **Control inteligente
-   de aplicaciones** activado no aparece esa opción: hay que desactivarlo en Seguridad de Windows.
-4. La primera vez, Windows pregunta si permitís el acceso a la red (puede figurar como **Node.js JavaScript
-   Runtime**): aceptá para **redes privadas** (si no, el celular no encuentra la compu).
-5. Se abre el navegador en **http://localhost:4747**.
+1. Bajá `DontStopMeNow-Setup-<versión>.exe` desde la página de
+   [Releases](https://github.com/Portafolio-Cristhian-Rossi/DontStopMeNow/releases) y abrilo. Si aparece
+   **"Windows protegió su PC"** (el programa no está firmado digitalmente), tocá **Más información → Ejecutar
+   de todas formas**. En Windows 11 con **Control inteligente de aplicaciones** activado no aparece esa opción:
+   hay que desactivarlo en Seguridad de Windows.
+2. Se instala solo (sin pedir permisos de administrador) y deja un acceso directo en el Escritorio y en el
+   menú Inicio. Se abre DontStopMeNow en su propia ventana.
+3. La primera vez, Windows pregunta si permitís el acceso a la red para **DontStopMeNow**: aceptá para **redes
+   privadas** (si no, el celular no encuentra la compu).
 
-- **Cerrar:** cerrá la ventana negra del programa. No hagas clic adentro: Windows lo pausa mientras hay texto
-  seleccionado (Esc lo destraba).
-- **Si ya estaba abierto:** abrirlo de nuevo solo abre el navegador con el que ya está andando.
-- **Que arranque con Windows:** Windows+R → `shell:startup` → poné ahí un acceso directo a
-  `DontStopMeNow.exe`. Para que no abra el navegador cada vez, agregá ` --sin-navegador` al final del
-  **Destino** del acceso directo.
-- **Actualizar:** el programa busca versiones nuevas en Releases al arrancar y cada 6 horas. Cuando hay una,
-  la web muestra "Versión … disponible": en **Ajustes → Versión**, **Actualizar ahora** la baja, verifica su
-  suma SHA-256, reemplaza los archivos de la carpeta y reinicia el programa. Si la carpeta no se puede
-  modificar (por ejemplo, dentro de `C:\Archivos de programa`), actualizá a mano: cerrá el programa y
-  reemplazá la carpeta por la de la versión nueva. La versión 0.1.0 todavía no tiene esta función: de ella se
-  pasa a mano una sola vez. La biblioteca, las listas y los celulares vinculados se guardan en
-  `%APPDATA%\DontStopMeNow`, así que se conservan.
+- **Cerrar la ventana** corta la música pero no apaga el programa: sigue junto al reloj para que el celular
+  pueda sincronizar. Desde ese ícono: clic abre la ventana; clic derecho → **Iniciar con Windows** (arranca
+  solo, sin abrir la ventana) o **Salir**.
+- **Si ya está abierto**, el acceso directo trae su ventana al frente.
+- **Actualizar:** la app busca versiones nuevas al arrancar y cada 6 horas, y las baja sola. Se instala al
+  salir, o antes desde el ícono junto al reloj → **Reiniciar para actualizar**.
+- **Desinstalar:** Configuración → Aplicaciones → DontStopMeNow.
+- La biblioteca, las listas y los celulares vinculados se guardan en `%APPDATA%\DontStopMeNow` (los problemas,
+  en `registro.log` dentro de esa carpeta), así que se conservan al actualizar o reinstalar.
+- **Si venías del `.zip` (0.4.0 o anterior):** cerrá el programa viejo, instalá con el `Setup` y borrá la
+  carpeta vieja y el acceso que hubieras puesto en `shell:startup`. Tus datos se conservan.
 
 ### Linux (Docker)
 
@@ -112,8 +108,9 @@ git tag v0.2.0
 git push origin v0.2.0
 ```
 
-El workflow **Release** compila el ejecutable en Windows y en Linux, los prueba, arma el APK y crea el
-release con los zip, el APK y `SHA256SUMS.txt`. El ejecutable de Windows toma su versión de
-`apps/server/package.json` y se actualiza solo desde `releases/latest` (los borradores y las pre-releases no
-cuentan). Para probar la actualización contra un servidor falso, `DSMN_UPDATE_API` reemplaza la URL de la API
+El workflow **Release** arma el instalador de Windows (`node scripts/desktop.mjs`, Electron + electron-builder)
+y el ejecutable de Linux, los prueba, arma el APK y crea el release con el instalador y su `latest.yml`, el zip
+de Linux, el APK y `SHA256SUMS.txt`. La app de Windows se actualiza sola desde `releases/latest` con
+`latest.yml` (los borradores y las pre-releases no cuentan); para probarla sin instalar,
+`npm start -w @dsmn/desktop`. El ejecutable de Linux toma su versión de `apps/server/package.json`. Para probar la actualización contra un servidor falso, `DSMN_UPDATE_API` reemplaza la URL de la API
 del repo (`https://api.github.com/repos/Portafolio-Cristhian-Rossi/DontStopMeNow`).
