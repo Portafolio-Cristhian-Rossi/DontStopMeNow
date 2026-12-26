@@ -1,0 +1,17 @@
+{
+  "name": "@dsmn/desktop",
+  "version": "0.4.0",
+  "private": true,
+  "description": "DontStopMeNow para Windows: el servidor de música en una app de escritorio",
+  "author": "Cristhian Rossi",
+  "main": "dist/main.cjs",
+  "scripts": {
+    "start": "node ../../scripts/desktop.mjs --run",
+    "typecheck": "tsc --noEmit -p ."
+  },
+  "devDependencies": {
+    "electron": "45.8.2",
+    "electron-builder": "^26.18.0",
+    "electron-updater": "^6.8.4"
+  }
+}

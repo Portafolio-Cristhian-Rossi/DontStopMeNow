@@ -3,6 +3,7 @@
 // Uso: node scripts/make-icons.mjs
 import { mkdirSync, writeFileSync } from 'node:fs';
 import { crc32, deflateSync } from 'node:zlib';
+import { icoFile } from '../apps/desktop/src/ico.ts';
 
 const root = new URL('..', import.meta.url);
 const ACCENT = [0xff, 0x5a, 0x3c];
@@ -53,9 +54,10 @@ function distToBar(px, py, [x, y1, y2]) {
 }
 
 /**
- * Dibuja el ícono: `scale` píxeles por unidad de la grilla, centrado; `bg` null = fondo transparente.
+ * Píxeles RGBA del ícono: `scale` píxeles por unidad de la grilla, centrado; `bg` null = fondo transparente.
+ * Con `radius` (fracción del lado), el fondo es un cuadrado de esquinas redondeadas, como el favicon.
  */
-function draw(size, scale, ink, bg) {
+function drawPixels(size, scale, ink, bg, radius = 0) {
   const pixels = Buffer.alloc(size * size * 4);
   const SS = 4;
   for (let y = 0; y < size; y++) {
@@ -72,15 +74,33 @@ function draw(size, scale, ink, bg) {
       const i = (y * size + x) * 4;
       if (bg) {
         for (let c = 0; c < 3; c++) pixels[i + c] = Math.round(bg[c] * (1 - a) + ink[c] * a);
-        pixels[i + 3] = 255;
+        pixels[i + 3] = radius > 0 ? Math.round(cornerCoverage(size, radius * size, x, y) * 255) : 255;
       } else {
         pixels.set(ink, i);
         pixels[i + 3] = Math.round(a * 255);
       }
     }
   }
-  return png(size, pixels);
+  return pixels;
 }
+
+/** Cuánto del píxel (x, y) cae dentro de un cuadrado de lado `size` con esquinas de radio `r` (supermuestreo). */
+function cornerCoverage(size, r, x, y) {
+  const SS = 4;
+  let inside = 0;
+  for (let sy = 0; sy < SS; sy++) {
+    for (let sx = 0; sx < SS; sx++) {
+      const px = x + (sx + 0.5) / SS;
+      const py = y + (sy + 0.5) / SS;
+      const cx = Math.min(Math.max(px, r), size - r);
+      const cy = Math.min(Math.max(py, r), size - r);
+      if (Math.hypot(px - cx, py - cy) <= r) inside++;
+    }
+  }
+  return inside / (SS * SS);
+}
+
+const draw = (size, scale, ink, bg) => png(size, drawPixels(size, scale, ink, bg));
 
 const SIZE = 1024;
 const assets = new URL('apps/mobile/assets/', root);
@@ -100,3 +120,14 @@ const pub = new URL('apps/web/public/', root);
 mkdirSync(pub, { recursive: true });
 writeFileSync(new URL('favicon.svg', pub), svg);
 console.log('Íconos generados.');
+
+// Ícono del programa de Windows (ejecutable, accesos directos y bandeja): como el favicon, a varios tamaños.
+const winAssets = new URL('apps/desktop/build/', root);
+mkdirSync(winAssets, { recursive: true });
+const ico = icoFile(
+  [16, 24, 32, 48, 256].map((size) => ({
+    size,
+    rgba: drawPixels(size, (size * 44) / 1024, INK, ACCENT, 0.25),
+  })),
+);
+writeFileSync(new URL('icon.ico', winAssets), ico);

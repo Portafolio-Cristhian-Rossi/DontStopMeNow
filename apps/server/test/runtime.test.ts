@@ -63,6 +63,14 @@ describe('startupErrorMessage', () => {
     );
     expect(startupErrorMessage(new Error('boom'), 4747)).toBe('No se pudo iniciar el servidor: boom');
   });
+
+  it('en la app de escritorio, el puerto ocupado es de otro programa (una segunda app solo trae la ventana)', () => {
+    expect(
+      startupErrorMessage(Object.assign(new Error('listen EADDRINUSE'), { code: 'EADDRINUSE' }), 4747, true),
+    ).toBe(
+      'Otro programa está usando el puerto 4747 (¿quedó abierta la versión anterior de DontStopMeNow?). Cerralo y volvé a abrir DontStopMeNow.',
+    );
+  });
 });
 
 describe('browserCommand', () => {

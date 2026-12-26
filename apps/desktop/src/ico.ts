@@ -1,8 +1,8 @@
 import { crc32, deflateSync } from 'node:zlib';
 
 /**
- * Utilidades binarias para el ejecutable de Windows, usadas al empaquetar (scripts/package.mjs y
- * scripts/make-icons.mjs las importan directo: Node quita los tipos, por eso nada de sintaxis exclusiva de TS).
+ * Ícono .ico del programa de Windows, armado al generar los íconos (scripts/make-icons.mjs lo importa
+ * directo: Node quita los tipos, por eso nada de sintaxis exclusiva de TS).
  */
 
 export interface IcoImage {
@@ -85,28 +85,4 @@ export function icoFile(images: IcoImage[]): Buffer {
     offset += data[i]!.length;
   });
   return Buffer.concat([header, entries, ...data]);
-}
-
-const SUBSYSTEM_GUI = 2;
-const SUBSYSTEM_CONSOLE = 3;
-
-/**
- * Copia del ejecutable marcado como programa de ventanas: Windows ya no le abre una consola. El campo está en el
- * encabezado opcional del PE, en el mismo lugar para PE32 y PE32+.
- */
-export function setGuiSubsystem(exe: Buffer): Buffer {
-  if (exe.length < 0x40 || exe.toString('latin1', 0, 2) !== 'MZ')
-    throw new Error('No es un ejecutable de Windows');
-  const pe = exe.readUInt32LE(0x3c);
-  if (pe + 24 + 70 > exe.length || exe.toString('latin1', pe, pe + 4) !== 'PE\0\0') {
-    throw new Error('No es un ejecutable PE');
-  }
-  const field = pe + 24 + 68;
-  const current = exe.readUInt16LE(field);
-  if (current !== SUBSYSTEM_GUI && current !== SUBSYSTEM_CONSOLE) {
-    throw new Error(`Subsistema inesperado: ${current}`);
-  }
-  const out = Buffer.from(exe);
-  out.writeUInt16LE(SUBSYSTEM_GUI, field);
-  return out;
 }

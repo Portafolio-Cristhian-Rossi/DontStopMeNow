@@ -45,8 +45,12 @@ export function defaultWebDir(): string {
 }
 
 /** Mensaje para quien abrió el programa si el servidor no puede arrancar. */
-export function startupErrorMessage(err: unknown, port: number): string {
+export function startupErrorMessage(err: unknown, port: number, desktopApp = false): string {
   if ((err as NodeJS.ErrnoException | null)?.code === 'EADDRINUSE') {
+    // En la app de escritorio una segunda copia solo trae la ventana de la primera: el puerto es de otro.
+    if (desktopApp) {
+      return `Otro programa está usando el puerto ${port} (¿quedó abierta la versión anterior de DontStopMeNow?). Cerralo y volvé a abrir DontStopMeNow.`;
+    }
     return `El puerto ${port} ya está en uso: ¿DontStopMeNow ya está abierto? Cerrá la otra ventana o usá DSMN_PORT.`;
   }
   return `No se pudo iniciar el servidor: ${err instanceof Error ? err.message : String(err)}`;

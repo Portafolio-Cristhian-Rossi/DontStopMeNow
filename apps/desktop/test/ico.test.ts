@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { icoFile, setGuiSubsystem } from '../../src/desktop/winBinary.ts';
+import { icoFile } from '../src/ico.ts';
 
 const PNG_SIGNATURE = [0x89, 0x50, 0x4e, 0x47];
 
@@ -39,32 +39,5 @@ describe('icoFile', () => {
     const ico = icoFile([{ size: 16, rgba }]);
     const pixels = ico.readUInt32LE(6 + 12) + 40;
     expect([...ico.subarray(pixels, pixels + 4)]).toEqual([30, 20, 10, 40]);
-  });
-});
-
-/** PE mínimo: MZ, e_lfanew = 0x80, firma PE y el campo Subsystem del encabezado opcional. */
-function fakePe(subsystem: number): Buffer {
-  const buf = Buffer.alloc(0x200);
-  buf.write('MZ', 0, 'latin1');
-  buf.writeUInt32LE(0x80, 0x3c);
-  buf.write('PE\0\0', 0x80, 'latin1');
-  buf.writeUInt16LE(0x20b, 0x80 + 24); // PE32+
-  buf.writeUInt16LE(subsystem, 0x80 + 24 + 68);
-  buf[0x1ff] = 0xab;
-  return buf;
-}
-
-describe('setGuiSubsystem', () => {
-  it('pasa de consola (3) a ventanas (2) sin tocar el resto', () => {
-    const exe = fakePe(3);
-    const out = setGuiSubsystem(exe);
-    expect(out.readUInt16LE(0x80 + 24 + 68)).toBe(2);
-    expect(out[0x1ff]).toBe(0xab);
-    expect(exe.readUInt16LE(0x80 + 24 + 68)).toBe(3); // no cambia el original
-  });
-
-  it('rechaza lo que no es un ejecutable de windows', () => {
-    expect(() => setGuiSubsystem(Buffer.alloc(0x200))).toThrow();
-    expect(() => setGuiSubsystem(fakePe(9))).toThrow();
   });
 });

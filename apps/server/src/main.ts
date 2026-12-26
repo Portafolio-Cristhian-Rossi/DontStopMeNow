@@ -31,7 +31,24 @@ import { createWatcher } from './scan/watcher.ts';
 import { DEFAULT_API } from './update/github.ts';
 import { createUpdater, extractZipWindows } from './update/updater.ts';
 
+export interface RunningServer {
+  port: number;
+  dataDir: string;
+  /** Cierra todo lo abierto (base, vigilancia de carpetas, servidor). */
+  close(): Promise<void>;
+}
+
+/** Arranque normal: el ejecutable de consola, Docker y el desarrollo. */
 export async function main(): Promise<void> {
+  await startServer();
+}
+
+/**
+ * Arranca el servidor. Con `desktopApp` corre dentro de la app de escritorio (Electron): no abre el navegador,
+ * anota los problemas en registro.log y, si no puede arrancar, lanza el error para que la app lo muestre.
+ */
+export async function startServer(opts: { desktopApp?: boolean } = {}): Promise<RunningServer> {
+  const desktopApp = opts.desktopApp ?? false;
   const config = loadConfig(process.env, process.platform, os.homedir());
   mkdirSync(config.coversDir, { recursive: true });
 
@@ -96,8 +113,15 @@ export async function main(): Promise<void> {
       downloads: { settings: ytdlpSettings, queue: downloadQueue },
       update: updater,
     },
-    // Empaquetado, la consola solo muestra problemas: el registro de cada pedido no le sirve a quien usa el programa.
-    { logger: BUNDLED ? { level: 'warn' } : true },
+    // Empaquetado, solo se anotan problemas: el registro de cada pedido no le sirve a quien usa el programa.
+    // La app de escritorio no tiene consola: van a registro.log.
+    {
+      logger: desktopApp
+        ? { level: 'warn', file: path.join(config.dataDir, 'registro.log') }
+        : BUNDLED
+          ? { level: 'warn' }
+          : true,
+    },
   );
 
   try {
@@ -105,6 +129,7 @@ export async function main(): Promise<void> {
   } catch (err) {
     await watcher.close();
     db.close();
+    if (desktopApp) throw new Error(startupErrorMessage(err, config.port, true));
     // Doble clic con el programa ya abierto: se abre la web del que ya está andando.
     if ((err as NodeJS.ErrnoException).code === 'EADDRINUSE' && (await isRunningServer(config.port))) {
       console.log(`DontStopMeNow ya está abierto en http://localhost:${config.port}`);
@@ -118,7 +143,7 @@ export async function main(): Promise<void> {
   // Retoma las descargas que quedaron a medias; app.close() la detiene (hook onClose de las rutas de descargas).
   downloadQueue.start();
 
-  openBrowser(config.port);
+  if (!desktopApp) openBrowser(config.port);
 
   scanner
     .scanAll()
@@ -126,7 +151,14 @@ export async function main(): Promise<void> {
     .catch((err) => app.log.error(err, 'Falló el escaneo inicial'));
 
   const bonjour = new Bonjour();
-  const mdns = publishService({ bonjour, serverId, serverName, port: config.port });
+  const mdns = publishService({
+    bonjour,
+    serverId,
+    serverName,
+    port: config.port,
+    // El celular igual puede vincularse con la dirección o el QR.
+    onError: (err) => app.log.warn(err, 'No se pudo anunciar el servidor en la red'),
+  });
 
   // Ya escuchando, la versión nueva anduvo: se borra lo que dejó la anterior y se busca la próxima.
   let stopUpdateChecks = () => {};
@@ -151,8 +183,18 @@ export async function main(): Promise<void> {
   async function shutdown() {
     if (await closeAll()) process.exit(0);
   }
-  process.on('SIGINT', shutdown);
-  process.on('SIGTERM', shutdown);
+  // La app de escritorio maneja su propio cierre.
+  if (!desktopApp) {
+    process.on('SIGINT', shutdown);
+    process.on('SIGTERM', shutdown);
+  }
+  return {
+    port: config.port,
+    dataDir: config.dataDir,
+    close: async () => {
+      await closeAll();
+    },
+  };
 }
 
 /** En el ejecutable de Windows se abre la web solo, salvo con --sin-navegador o DSMN_NO_BROWSER=1. */
