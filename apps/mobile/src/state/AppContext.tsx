@@ -15,6 +15,7 @@ import { resolveServerUrl } from '../core/discovery.ts';
 import { ServerUnreachableError, UnauthorizedError, createServerClient } from '../core/http.ts';
 import { applyPending, flushPending, newPlaylistId, type PendingChange } from '../core/pending.ts';
 import { relocateDownloads, type RelocateReport } from '../core/relocate.ts';
+import type { CleanupEntry, CleanupSettings } from '../core/cleanup.ts';
 import { LocalStore, type StoredDownload } from '../core/store.ts';
 import {
   InsufficientSpaceError,
@@ -117,6 +118,13 @@ export interface AppValue {
   deletePlaylist(id: string): void;
   addToPlaylist(id: string, trackIds: string[]): void;
   removeFromPlaylist(id: string, trackId: string): void;
+  /** Limpieza automática: plazo y si incluye listas. */
+  cleanup: CleanupSettings;
+  setCleanup(settings: CleanupSettings): void;
+  /** Lo que la limpieza quitó últimamente, lo más reciente primero. */
+  cleanupHistory: CleanupEntry[];
+  /** Vuelve a marcar lo quitado (cuenta como recién marcado) y lo saca del historial. */
+  remark(entries: CleanupEntry[]): void;
 }
 
 const AppContext = createContext<AppValue | null>(null);
@@ -161,6 +169,8 @@ export function AppProvider({ children }: { children: ReactNode }) {
       selection: store.getSelection(),
       musicFolder: store.getSetting(MUSIC_FOLDER),
       pending: store.getPending().map((p) => p.change),
+      cleanup: store.getCleanupSettings(),
+      cleanupHistory: store.cleanupHistory(),
     }),
     [store],
   );
@@ -362,6 +372,17 @@ export function AppProvider({ children }: { children: ReactNode }) {
         store.clearServer();
         setOnline(null);
         setSync({ running: false, report: null, error: null });
+        reload();
+      },
+      setCleanup(settings) {
+        store.setCleanupSettings(settings);
+        reload();
+      },
+      remark(entries) {
+        for (const e of entries) {
+          store.setSelected({ kind: e.kind, id: e.id }, true);
+          store.forgetCleanup(e.kind, e.id);
+        }
         reload();
       },
       toggle(sel) {

@@ -3,6 +3,7 @@ import { Redirect } from 'expo-router';
 import { BottomTabBar, Tabs } from 'expo-router/tabs';
 import type { ComponentProps } from 'react';
 import type { ColorValue } from 'react-native';
+import { CleanupNotice } from '../../src/components/CleanupNotice.tsx';
 import { MiniPlayer } from '../../src/components/MiniPlayer.tsx';
 import { useApp } from '../../src/state/AppContext.tsx';
 import { fontFamilyFor } from '../../src/ui/fontFamily.ts';
@@ -23,6 +24,7 @@ export default function TabsLayout() {
     <Tabs
       tabBar={(props) => (
         <>
+          <CleanupNotice />
           <MiniPlayer />
           <BottomTabBar {...props} />
         </>
