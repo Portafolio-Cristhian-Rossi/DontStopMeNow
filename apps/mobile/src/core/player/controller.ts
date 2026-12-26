@@ -91,6 +91,7 @@ export class PlayerController {
     this.onPlayRecorded = deps.onPlayRecorded;
     this.plays = new PlayTracker((play) => {
       deps.store.addPending({ kind: 'play', id: newPlaylistId(), ...play });
+      deps.store.recordPlay(play.trackId, play.playedAt);
       this.onPlayRecorded?.();
     });
     deps.engine.onTrackChanged((index) => {

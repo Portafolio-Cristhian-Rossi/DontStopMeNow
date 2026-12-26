@@ -153,4 +153,55 @@ describe('LocalStore', () => {
       expect(store.getSelection()).toEqual([{ kind: 'album', id: 'C' }]);
     });
   });
+  describe('escuchas y fechas de marcado', () => {
+    it('guarda la última escucha de cada canción', () => {
+      const store = new LocalStore(sqliteDb());
+      store.recordPlay('t1', 1000);
+      store.recordPlay('t1', 500);
+      store.recordPlay('t2', 2000);
+      expect(store.lastPlays()).toEqual(
+        new Map([
+          ['t1', 1000],
+          ['t2', 2000],
+        ]),
+      );
+    });
+
+    it('marcar guarda la fecha y podar no la reinicia', () => {
+      let now = 1000;
+      const store = new LocalStore(sqliteDb(), () => now);
+      store.setSelected({ kind: 'album', id: 'al1' }, true);
+      now = 5000;
+      store.replaceSelection([
+        { kind: 'album', id: 'al1' },
+        { kind: 'playlist', id: 'p1' },
+      ]);
+      expect(store.selectionMarks()).toEqual(
+        new Map([
+          ['album:al1', 1000],
+          ['playlist:p1', 5000],
+        ]),
+      );
+    });
+
+    it('volver a marcar actualiza la fecha', () => {
+      let now = 1000;
+      const store = new LocalStore(sqliteDb(), () => now);
+      store.setSelected({ kind: 'album', id: 'al1' }, true);
+      now = 9000;
+      store.setSelected({ kind: 'album', id: 'al1' }, true);
+      expect(store.selectionMarks().get('album:al1')).toBe(9000);
+      expect(store.getSelection()).toEqual([{ kind: 'album', id: 'al1' }]);
+    });
+
+    it('lo marcado antes de esta versión toma la fecha de la actualización', () => {
+      const db = new DatabaseSync(':memory:');
+      db.exec(`CREATE TABLE selection (kind TEXT NOT NULL, id TEXT NOT NULL, position INTEGER NOT NULL,
+               PRIMARY KEY (kind, id)); INSERT INTO selection VALUES ('album', 'al1', 0);`);
+      const store = new LocalStore(sqliteDb(db), () => 7777);
+      expect(store.selectionMarks()).toEqual(new Map([['album:al1', 7777]]));
+      // Abrir de nuevo no la vuelve a cambiar.
+      expect(new LocalStore(sqliteDb(db), () => 9999).selectionMarks().get('album:al1')).toBe(7777);
+    });
+  });
 });

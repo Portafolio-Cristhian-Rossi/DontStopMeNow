@@ -482,6 +482,16 @@ describe('PlayerController: lo descargado se movió de carpeta', () => {
       expect(recorded).toEqual([36_000]);
     });
 
+    it('una escucha que cuenta queda guardada en el celular', () => {
+      const { controller, engine, store, clock } = setup();
+      clock.now = 5000;
+      controller.playList(['t1', 't2'], 0);
+      clock.now = 36_000;
+      controller.next();
+      engine.emitTrack(1);
+      expect(store.lastPlays().get('t1')).toBe(5000);
+    });
+
     it('saltar enseguida no cuenta; las pausas no suman', () => {
       const { controller, engine, store, clock } = setup();
       controller.playList(['t1', 't2', 't3'], 0);

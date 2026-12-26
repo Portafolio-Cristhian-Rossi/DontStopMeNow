@@ -22,7 +22,7 @@ const SCHEMA = `
     json TEXT NOT NULL, etag TEXT NOT NULL
   );
   CREATE TABLE IF NOT EXISTS selection (
-    kind TEXT NOT NULL, id TEXT NOT NULL, position INTEGER NOT NULL,
+    kind TEXT NOT NULL, id TEXT NOT NULL, position INTEGER NOT NULL, marked_at INTEGER,
     PRIMARY KEY (kind, id)
   );
   CREATE TABLE IF NOT EXISTS downloads (
@@ -41,6 +41,9 @@ const SCHEMA = `
   CREATE TABLE IF NOT EXISTS settings (
     key TEXT PRIMARY KEY, value TEXT NOT NULL
   );
+  CREATE TABLE IF NOT EXISTS plays (
+    track_id TEXT PRIMARY KEY, last_played_at INTEGER NOT NULL
+  );
   CREATE TABLE IF NOT EXISTS pending_changes (
     seq INTEGER PRIMARY KEY AUTOINCREMENT, json TEXT NOT NULL
   );
@@ -51,8 +54,17 @@ export class LocalStore {
   /** Catálogo ya parseado (undefined = todavía no se leyó de la base). */
   private cachedCatalog: { catalog: Catalog; etag: string } | null | undefined;
 
-  constructor(private readonly db: SqlDb) {
+  /** `now` es el reloj (se cambia en las pruebas). */
+  constructor(
+    private readonly db: SqlDb,
+    private readonly now: () => number = Date.now,
+  ) {
     db.exec(SCHEMA);
+    // Versiones anteriores no guardaban cuándo se marcó cada cosa: lo ya marcado cuenta desde la actualización.
+    const columns = db.all<{ name: string }>('PRAGMA table_info(selection)');
+    if (!columns.some((c) => c.name === 'marked_at'))
+      db.exec('ALTER TABLE selection ADD COLUMN marked_at INTEGER');
+    db.run('UPDATE selection SET marked_at = ? WHERE marked_at IS NULL', now());
   }
 
   getServer(): PairedServer | null {
@@ -169,16 +181,58 @@ export class LocalStore {
         sel.kind,
         sel.id,
       );
+      // Marcar de nuevo algo ya marcado también cuenta como "lo quiero": la limpieza vuelve a esperar el plazo.
+      this.db.run(
+        'UPDATE selection SET marked_at = ? WHERE kind = ? AND id = ?',
+        this.now(),
+        sel.kind,
+        sel.id,
+      );
     } else {
       this.db.run('DELETE FROM selection WHERE kind = ? AND id = ?', sel.kind, sel.id);
     }
   }
 
+  /** Reemplaza la selección conservando cuándo se marcó lo que ya estaba; lo nuevo cuenta desde ahora. */
   replaceSelection(selection: Selection[]): void {
+    const marks = this.selectionMarks();
+    const now = this.now();
     this.db.run('DELETE FROM selection');
     selection.forEach((s, i) =>
-      this.db.run('INSERT INTO selection (kind, id, position) VALUES (?, ?, ?)', s.kind, s.id, i),
+      this.db.run(
+        'INSERT INTO selection (kind, id, position, marked_at) VALUES (?, ?, ?, ?)',
+        s.kind,
+        s.id,
+        i,
+        marks.get(`${s.kind}:${s.id}`) ?? now,
+      ),
     );
+  }
+
+  /** Cuándo se marcó cada cosa, con clave `kind:id`. */
+  selectionMarks(): Map<string, number> {
+    const rows = this.db.all<{ kind: string; id: string; marked_at: number }>(
+      'SELECT kind, id, marked_at FROM selection',
+    );
+    return new Map(rows.map((r) => [`${r.kind}:${r.id}`, r.marked_at]));
+  }
+
+  /** Anota que una canción sonó en el celular (se queda con la fecha más reciente). */
+  recordPlay(trackId: string, at: number): void {
+    this.db.run(
+      `INSERT INTO plays (track_id, last_played_at) VALUES (?, ?)
+       ON CONFLICT (track_id) DO UPDATE SET last_played_at = MAX(last_played_at, excluded.last_played_at)`,
+      trackId,
+      at,
+    );
+  }
+
+  /** La última vez que sonó cada canción en el celular. */
+  lastPlays(): Map<string, number> {
+    const rows = this.db.all<{ track_id: string; last_played_at: number }>(
+      'SELECT track_id, last_played_at FROM plays',
+    );
+    return new Map(rows.map((r) => [r.track_id, r.last_played_at]));
   }
 
   getDownloads(): StoredDownload[] {
