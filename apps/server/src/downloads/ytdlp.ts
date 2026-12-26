@@ -68,7 +68,8 @@ interface RunOptions {
 function kill(pid: number | undefined, child: { kill(): boolean }) {
   // En Windows hay que cerrar el árbol entero: yt-dlp lanza ffmpeg.
   if (process.platform === 'win32' && pid !== undefined) {
-    execFile('taskkill', ['/pid', String(pid), '/T', '/F'], () => {});
+    // Oculto: la app de escritorio no tiene consola y Windows le abriría una ventana negra.
+    execFile('taskkill', ['/pid', String(pid), '/T', '/F'], { windowsHide: true }, () => {});
   } else {
     child.kill();
   }

@@ -38,15 +38,17 @@ if (run) {
   }).on('exit', (code) => process.exit(code ?? 0));
 } else {
   console.log('3/3 Armando el instalador…');
-  const { build, Platform } = await import('electron-builder');
+  const { Arch, build, Platform } = await import('electron-builder');
   await build({
-    targets: Platform.WINDOWS.createTarget('nsis', 'x64'),
+    targets: Platform.WINDOWS.createTarget('nsis', Arch.x64),
     projectDir: appDir,
     // Lo publica el workflow Release, no electron-builder.
     publish: 'never',
     config: {
       appId: 'com.dontstopmenow.app',
       productName: 'DontStopMeNow',
+      // npm la instala en la raíz del repo y electron-builder no la encuentra solo.
+      electronVersion: createRequire(import.meta.url)('electron/package.json').version,
       copyright: 'Cristhian Rossi',
       directories: { output: `${root}release/desktop`, buildResources: 'build' },
       files: ['dist/main.cjs', 'package.json'],
@@ -54,9 +56,8 @@ if (run) {
         { from: '../web/dist', to: 'web' },
         { from: 'build/icon.ico', to: 'icon.ico' },
       ],
+      // Las dependencias ya van dentro de main.cjs: no hay node_modules que copiar ni recompilar.
       npmRebuild: false,
-      // Las dependencias ya van dentro de main.cjs.
-      includeSubNodeModules: false,
       win: { icon: 'build/icon.ico', target: 'nsis' },
       nsis: {
         oneClick: true,
