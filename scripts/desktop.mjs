@@ -68,6 +68,8 @@ if (run) {
         createStartMenuShortcut: true,
         shortcutName: 'DontStopMeNow',
         runAfterFinish: true,
+        // Nunca en true: borraría %APPDATA%\DontStopMeNow, que es la carpeta de la biblioteca, las listas y los
+        // celulares vinculados.
         deleteAppDataOnUninstall: false,
         artifactName: 'DontStopMeNow-Setup-${version}.${ext}',
       },
