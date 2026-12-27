@@ -154,6 +154,17 @@ export const PairResponseSchema = z.object({
 });
 export type PairResponse = z.infer<typeof PairResponseSchema>;
 
+/**
+ * Respuesta pública de /api/hello: qué servidor atiende en esa dirección. El celular la usa para reencontrar su
+ * compu cuando cambió la IP sin confundirla con otra compu (u otro programa en el mismo puerto).
+ */
+export const ServerHelloSchema = z.object({
+  app: z.literal('dontstopmenow'),
+  serverId: z.string(),
+  serverName: z.string(),
+});
+export type ServerHello = z.infer<typeof ServerHelloSchema>;
+
 export const QrPayloadSchema = z.object({
   v: z.literal(1),
   serverId: z.string(),

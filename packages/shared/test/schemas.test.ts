@@ -6,6 +6,7 @@ import {
   PairRequestSchema,
   PreviewRequestSchema,
   QrPayloadSchema,
+  ServerHelloSchema,
   UpdatePlaylistRequestSchema,
 } from '../src/index.ts';
 
@@ -52,6 +53,14 @@ describe('schemas', () => {
     expect(PairRequestSchema.parse({ code: 'ABC123', deviceName: ' Pixel ' }).deviceName).toBe('Pixel');
     expect(PairRequestSchema.safeParse({ code: 'A', deviceName: 'x'.repeat(65) }).success).toBe(false);
   });
+  it('ServerHello solo acepta la respuesta de DontStopMeNow (otro programa en el puerto no cuenta)', () => {
+    expect(
+      ServerHelloSchema.safeParse({ app: 'dontstopmenow', serverId: 's', serverName: 'PC' }).success,
+    ).toBe(true);
+    expect(ServerHelloSchema.safeParse({ app: 'otra', serverId: 's', serverName: 'PC' }).success).toBe(false);
+    expect(ServerHelloSchema.safeParse({ serverId: 's' }).success).toBe(false);
+  });
+
   it('QrPayload exige v=1 y al menos una url', () => {
     expect(QrPayloadSchema.safeParse({ v: 1, serverId: 's', urls: [], code: 'c' }).success).toBe(false);
     expect(

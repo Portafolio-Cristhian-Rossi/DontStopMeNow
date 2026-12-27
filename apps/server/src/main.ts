@@ -14,7 +14,7 @@ import { createYtDlp, jsRuntimeFor } from './downloads/ytdlp.ts';
 import { EventBus } from './events.ts';
 import { buildApp } from './http/app.ts';
 import { listRoots } from './library/roots.ts';
-import { publishService } from './net/discovery.ts';
+import { announceService } from './net/discovery.ts';
 import { getLanUrls, startupMessage } from './net/lanUrls.ts';
 import { createPairing } from './pairing/pairing.ts';
 import {
@@ -151,16 +151,17 @@ export async function startServer(opts: { desktopApp?: boolean } = {}): Promise<
     .then(() => watcher.sync())
     .catch((err) => app.log.error(err, 'Falló el escaneo inicial'));
 
-  // Sin esto, una respuesta mDNS que no se puede mandar (al volver de suspender, al cambiar de WiFi) lanza y
-  // tumba el programa.
-  const bonjour = new Bonjour({}, (err: Error) => app.log.warn(err, 'Falló una respuesta mDNS'));
-  const mdns = publishService({
-    bonjour,
+  // Sin el callback de error, una respuesta mDNS que no se puede mandar (al volver de suspender, al cambiar de WiFi)
+  // lanza y tumba el programa. Si cambia la IP, se vuelve a anunciar para que el celular la encuentre.
+  const mdns = announceService({
+    createBonjour: () => new Bonjour({}, (err: Error) => app.log.warn(err, 'Falló una respuesta mDNS')),
     serverId,
     serverName,
     port: config.port,
+    addresses: () => getLanUrls(config.port),
     // El celular igual puede vincularse con la dirección o el QR.
     onError: (err) => app.log.warn(err, 'No se pudo anunciar el servidor en la red'),
+    onRepublish: (urls) => app.log.info({ urls }, 'Cambió la red: se vuelve a anunciar el servidor'),
   });
 
   // Ya escuchando, la versión nueva anduvo: se borra lo que dejó la anterior y se busca la próxima.
@@ -178,7 +179,6 @@ export async function startServer(opts: { desktopApp?: boolean } = {}): Promise<
     stopUpdateChecks();
     await watcher.close();
     mdns.stop();
-    bonjour.destroy();
     await app.close();
     db.close();
     return true;

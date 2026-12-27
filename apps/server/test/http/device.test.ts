@@ -1,4 +1,5 @@
 import { rename } from 'node:fs/promises';
+import { ServerHelloSchema } from '@dsmn/shared';
 import { describe, expect, it } from 'vitest';
 import { addRoot } from '../../src/library/roots.ts';
 import { REMOTE, makeApp } from '../helpers/app.ts';
@@ -16,6 +17,17 @@ async function appWithTrack(name = 'a.mp3', picture?: { mime: string; data: Uint
 }
 
 describe('rutas de dispositivo', () => {
+  it('/api/hello dice qué servidor es, sin token (el celular lo usa para reencontrarlo si cambió la IP)', async () => {
+    const { app, deps } = await makeApp();
+    const r = await app.inject({ url: '/api/hello', remoteAddress: REMOTE });
+    expect(r.statusCode).toBe(200);
+    expect(ServerHelloSchema.parse(r.json())).toEqual({
+      app: 'dontstopmenow',
+      serverId: deps.serverId,
+      serverName: 'PC-Test',
+    });
+  });
+
   it('desde la red: catálogo requiere token y admin está prohibido', async () => {
     const { app } = await makeApp();
     expect((await app.inject({ url: '/api/catalog', remoteAddress: REMOTE })).statusCode).toBe(401);

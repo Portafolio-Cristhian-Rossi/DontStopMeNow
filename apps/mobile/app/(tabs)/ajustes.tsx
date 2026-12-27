@@ -1,9 +1,11 @@
 import { formatBytes } from '@dsmn/shared';
 import { router } from 'expo-router';
-import { Alert, Pressable, ScrollView, StyleSheet, Switch, View } from 'react-native';
+import { Alert, Pressable, StyleSheet, Switch, View } from 'react-native';
+import { RelinkForm } from '../../src/components/RelinkForm.tsx';
 import { CLEANUP_DAYS } from '../../src/core/cleanup.ts';
 import { Text } from '../../src/ui/Text.tsx';
 import { Button } from '../../src/ui/Button.tsx';
+import { KeyboardAwareScrollView } from '../../src/ui/KeyboardAwareScrollView.tsx';
 import { colors, radius, TOUCH } from '../../src/ui/theme.ts';
 import { useApp } from '../../src/state/AppContext.tsx';
 import { plural } from '../../src/core/text.ts';
@@ -20,6 +22,7 @@ export default function Ajustes() {
     cleanupHistory,
     remark,
     startSync,
+    sync,
   } = useApp();
   const used = downloads.reduce((sum, d) => sum + d.size, 0);
 
@@ -48,13 +51,20 @@ export default function Ajustes() {
   }
 
   return (
-    <ScrollView contentContainerStyle={styles.container}>
+    <KeyboardAwareScrollView contentContainerStyle={styles.container}>
       <Text style={styles.section}>Servidor</Text>
       <Text>{server?.name ?? 'Sin vincular'}</Text>
       <Text style={styles.muted}>{server?.url}</Text>
       <Text style={styles.muted}>
-        {online === null ? 'Sin comprobar' : online ? 'Conectado' : 'No se encuentra en esta red'}
+        {sync.running && online !== true
+          ? 'Buscando…'
+          : online === null
+            ? 'Sin comprobar'
+            : online
+              ? 'Conectado'
+              : 'No se encuentra en esta red'}
       </Text>
+      {online === false && !sync.running && <RelinkForm />}
       <Button title="Desvincular" onPress={confirmUnpair} />
 
       <Text style={styles.section}>Almacenamiento</Text>
@@ -128,7 +138,7 @@ export default function Ajustes() {
           ))}
         </>
       )}
-    </ScrollView>
+    </KeyboardAwareScrollView>
   );
 }
 
