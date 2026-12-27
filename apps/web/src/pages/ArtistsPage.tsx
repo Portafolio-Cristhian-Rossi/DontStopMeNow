@@ -2,6 +2,7 @@ import { buildArtistIndex } from '@dsmn/shared';
 import { useMemo } from 'react';
 import { Link } from 'react-router';
 import { useCatalog } from '../api/queries.ts';
+import { coverUrl } from '../api/client.ts';
 import { initials } from '../components/Cover.tsx';
 import { LibraryTabs } from '../components/LibraryTabs.tsx';
 import { PageHeader } from '../components/PageHeader.tsx';
@@ -32,7 +33,7 @@ export function ArtistsPage() {
             <li key={a.name}>
               <Link to={artistPath(a.name)}>
                 <span className="avatar" aria-hidden="true">
-                  {initials(a.name)}
+                  {a.coverId ? <img src={coverUrl(a.coverId)} alt="" loading="lazy" /> : initials(a.name)}
                 </span>
                 <span>
                   <strong className="ellipsis">{a.name}</strong>

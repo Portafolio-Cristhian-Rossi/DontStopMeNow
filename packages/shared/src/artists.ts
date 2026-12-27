@@ -19,13 +19,21 @@ export interface ArtistSections {
 export interface ArtistIndexEntry {
   name: string;
   albumIds: string[];
+  /** Su imagen: la elegida en la compu o, si no hay, la portada de uno de sus álbumes. */
   coverId: string | null;
+  /** La imagen la eligió la persona (no es la automática). */
+  customImage: boolean;
+  /** Portadas que se pueden elegir como imagen: las de sus álbumes y, si no tiene, las de donde aparece. */
+  coverChoices: string[];
   sections: ArtistSections;
   /** Lo que suena con "Reproducir": las suyas y sus covers (o, si no tiene, todo donde aparece). */
   playIds: string[];
 }
 
 type Section = keyof ArtistSections;
+
+/** Clave con la que se guarda la imagen elegida de un artista (sin distinguir mayúsculas ni tildes). */
+export const artistImageKey = (name: string): string => normalizeKey(name);
 
 /** Créditos de una canción; los servidores viejos solo mandan `artist`, que vale como principal. */
 export const creditsOf = (track: Track): Credit[] => track.credits ?? [{ name: track.artist, role: 'main' }];
@@ -46,7 +54,9 @@ const ROLE_ORDER: Credit['role'][] = ['main', 'original', 'remixer', 'featured']
  * álbum no es de "Varios artistas", también para el artista del álbum. Los nombres se comparan sin distinguir
  * mayúsculas y se muestra el primero que aparece. El orden de las canciones sigue al de los álbumes.
  */
-export function buildArtistIndex(catalog: Pick<Catalog, 'albums' | 'tracks'>): ArtistIndexEntry[] {
+export function buildArtistIndex(
+  catalog: Pick<Catalog, 'albums' | 'tracks' | 'artistImages'>,
+): ArtistIndexEntry[] {
   // normalizeKey es caro y los mismos nombres se repiten en miles de canciones: se calcula una vez por nombre.
   const keys = new Map<string, string>();
   const keyOf = (name: string) => {
@@ -81,6 +91,8 @@ export function buildArtistIndex(catalog: Pick<Catalog, 'albums' | 'tracks'>): A
         name,
         albumIds: [],
         coverId: null,
+        customImage: false,
+        coverChoices: [],
         sections: { songs: [], remixes: [], versions: [], covers: [], appearsIn: [] },
         playIds: [],
       };
@@ -121,11 +133,21 @@ export function buildArtistIndex(catalog: Pick<Catalog, 'albums' | 'tracks'>): A
     const own = [...e.sections.songs, ...e.sections.covers];
     const all = own.length ? own : [...e.sections.remixes, ...e.sections.versions, ...e.sections.appearsIn];
     e.playIds = [...new Set(all)];
-    const albums = e.albumIds.map((id) => albumById.get(id));
-    e.coverId =
-      albums.find((a) => a?.coverId)?.coverId ??
-      e.playIds.map((id) => byId.get(id)?.coverId).find((c) => c) ??
-      null;
+    const choices = new Set<string>();
+    for (const id of e.albumIds) {
+      const c = albumById.get(id)?.coverId;
+      if (c) choices.add(c);
+    }
+    if (choices.size === 0) {
+      for (const id of e.playIds) {
+        const c = albumOf.get(id)?.coverId ?? byId.get(id)?.coverId;
+        if (c) choices.add(c);
+      }
+    }
+    e.coverChoices = [...choices];
+    const custom = catalog.artistImages?.[keyOf(e.name)];
+    e.customImage = Boolean(custom);
+    e.coverId = custom ?? e.coverChoices[0] ?? null;
   }
 
   return [...entries.values()].sort((a, b) => a.name.localeCompare(b.name, 'es'));

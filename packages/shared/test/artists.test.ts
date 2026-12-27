@@ -1,5 +1,12 @@
 import { describe, expect, it } from 'vitest';
-import { VARIOUS_ARTISTS, buildArtistIndex, type Album, type Credit, type Track } from '../src/index.ts';
+import {
+  VARIOUS_ARTISTS,
+  artistImageKey,
+  buildArtistIndex,
+  type Album,
+  type Credit,
+  type Track,
+} from '../src/index.ts';
 
 const track = (id: string, albumId: string, artist: string, extra: Partial<Track> = {}): Track => ({
   id,
@@ -76,6 +83,34 @@ describe('buildArtistIndex', () => {
     expect(soda.playIds).toEqual(['persiana', 'ligera']);
     expect(soda.albumIds).toEqual(['signos']);
     expect(soda.coverId).toBe('cov-signos');
+  });
+
+  it('sin imagen elegida usa la portada de un álbum suyo; las opciones son sus portadas sin repetir', () => {
+    const { albums, tracks } = sample();
+    tracks.push(track('nada', 'nada-album', 'Soda Stereo'));
+    albums.push(album('nada-album', 'Soda Stereo', ['nada'], 'cov-nada'));
+    albums.push(album('copia', 'Soda Stereo', [], 'cov-signos'));
+    const soda = find(buildArtistIndex({ albums, tracks }), 'Soda Stereo')!;
+    expect(soda.coverId).toBe('cov-signos');
+    expect(soda.customImage).toBe(false);
+    expect(soda.coverChoices).toEqual(['cov-signos', 'cov-nada']);
+  });
+
+  it('la imagen elegida en la compu gana sobre la automática, sin importar mayúsculas', () => {
+    const catalog = { ...sample(), artistImages: { [artistImageKey('SODA STEREO')]: 'cov-propia' } };
+    const soda = find(buildArtistIndex(catalog), 'Soda Stereo')!;
+    expect(soda.coverId).toBe('cov-propia');
+    expect(soda.customImage).toBe(true);
+    expect(soda.coverChoices).toEqual(['cov-signos']);
+    expect(find(buildArtistIndex(catalog), 'Fulana')!.customImage).toBe(false);
+  });
+
+  it('a un invitado le ofrece las portadas de donde aparece', () => {
+    const { albums, tracks } = sample();
+    albums[3] = album('ram', 'Daft Punk', ['lucky'], 'cov-ram');
+    expect(find(buildArtistIndex({ albums, tracks }), 'Pharrell Williams')!.coverChoices).toEqual([
+      'cov-ram',
+    ]);
   });
 
   it('un artista que solo aparece de invitado se reproduce desde sus apariciones', () => {

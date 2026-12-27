@@ -82,6 +82,10 @@ export const EditTracksRequestSchema = z.object({
 });
 export type EditTracksRequest = z.infer<typeof EditTracksRequestSchema>;
 
+/** Elegir como imagen de un artista una portada que ya está en la biblioteca. */
+export const SetArtistImageRequestSchema = z.object({ coverId: z.string().min(1).max(64) });
+export type SetArtistImageRequest = z.infer<typeof SetArtistImageRequestSchema>;
+
 export const SetAliasRequestSchema = z.object({ alias: editText, artist: editText });
 export type SetAliasRequest = z.infer<typeof SetAliasRequestSchema>;
 
@@ -122,6 +126,8 @@ export const CatalogSchema = z.object({
   albumMoves: z.record(z.string(), z.string()).optional(),
   /** Álbumes que recibieron canciones de otro que sigue existiendo o que se repartió: viejo → nuevos. */
   albumSplits: z.record(z.string(), z.array(z.string())).optional(),
+  /** Imágenes de artista elegidas en la compu: clave del artista (artistImageKey) → id de portada. */
+  artistImages: z.record(z.string(), z.string()).optional(),
 });
 export type Catalog = z.infer<typeof CatalogSchema>;
 

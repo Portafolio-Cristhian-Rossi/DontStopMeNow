@@ -10,6 +10,7 @@ import { useEffect, useMemo, useState } from 'react';
 import { Link, useNavigate, useParams } from 'react-router';
 import { api } from '../api/client.ts';
 import { queryKeys, useCatalog, useLibraryEdits } from '../api/queries.ts';
+import { ArtistImageDialog } from '../components/ArtistImageDialog.tsx';
 import { Cover } from '../components/Cover.tsx';
 import { Icon } from '../components/Icon.tsx';
 import { notify } from '../components/Toast.tsx';
@@ -102,6 +103,7 @@ export function ArtistPage() {
   const player = usePlayerActions();
   const currentId = useCurrentTrackId();
   const [merging, setMerging] = useState(false);
+  const [changingImage, setChangingImage] = useState(false);
 
   const index = useMemo(() => (data ? buildArtistIndex(data) : []), [data]);
 
@@ -149,7 +151,13 @@ export function ArtistPage() {
         Artistas
       </Link>
       <div className="album-header artist-header">
-        <Cover coverId={artist.coverId} title={artist.name} />
+        <div className="artist-image">
+          <Cover coverId={artist.coverId} title={artist.name} />
+          <button type="button" className="pill artist-image-change" onClick={() => setChangingImage(true)}>
+            <Icon name="editar" size={16} />
+            Cambiar imagen
+          </button>
+        </div>
         <div>
           <span className="eyebrow">Artista</span>
           <h1>{artist.name}</h1>
@@ -201,6 +209,9 @@ export function ArtistPage() {
         </div>
       </div>
       {merging && <MergeDialog name={artist.name} others={others} onClose={() => setMerging(false)} />}
+      {changingImage && (
+        <ArtistImageDialog artist={artist} albums={data.albums} onClose={() => setChangingImage(false)} />
+      )}
       {SECTIONS.map(({ key: section, title }) => {
         const ids = artist.sections[section];
         if (ids.length === 0) return null;

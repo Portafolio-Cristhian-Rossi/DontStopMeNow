@@ -5,6 +5,7 @@ import {
   LibraryEditsFileSchema,
   PlayRequestSchema,
   SetAliasRequestSchema,
+  SetArtistImageRequestSchema,
   type LibraryEditsFile,
   QrPayloadSchema,
   UpdatePlaylistRequestSchema,
@@ -15,6 +16,12 @@ import {
 import type { FastifyInstance } from 'fastify';
 import { getRevision } from '../db/meta.ts';
 import type { BusEvents } from '../events.ts';
+import {
+  ARTIST_IMAGE_MAX_BYTES,
+  clearArtistImage,
+  importArtistImage,
+  setArtistImage,
+} from '../library/artistImages.ts';
 import { editTracks, exportEdits, importEdits, removeAlias, setAlias } from '../library/edits.ts';
 import { setFavorite } from '../library/favorites.ts';
 import { recordPlay } from '../library/plays.ts';
@@ -88,6 +95,33 @@ export function adminRoutes(app: FastifyInstance, deps: AppDeps): void {
   app.put('/api/admin/artists/aliases', admin, async (req, reply) => {
     const { alias, artist } = parseBody(SetAliasRequestSchema, req.body);
     setAlias(db, bus, alias, artist);
+    return reply.status(204).send();
+  });
+
+  // Imagen de un artista: elegir una portada de la biblioteca, importar una imagen o volver a la automática.
+  app.addContentTypeParser(
+    ['image/jpeg', 'image/png', 'image/webp'],
+    { parseAs: 'buffer', bodyLimit: ARTIST_IMAGE_MAX_BYTES },
+    (_req, body, done) => done(null, body),
+  );
+  type ArtistParams = { Params: { name: string } };
+  app.put<ArtistParams>('/api/admin/artist-images/:name', admin, async (req, reply) => {
+    const { coverId } = parseBody(SetArtistImageRequestSchema, req.body);
+    setArtistImage(db, bus, req.params.name, coverId);
+    return reply.status(204).send();
+  });
+  app.post<ArtistParams>(
+    '/api/admin/artist-images/:name',
+    { ...admin, bodyLimit: ARTIST_IMAGE_MAX_BYTES },
+    async (req) => {
+      if (!Buffer.isBuffer(req.body)) {
+        throw new HttpError(415, 'bad_request', 'Mandá la imagen como JPG, PNG o WebP');
+      }
+      return { coverId: importArtistImage(db, bus, deps.config.coversDir, req.params.name, req.body) };
+    },
+  );
+  app.delete<ArtistParams>('/api/admin/artist-images/:name', admin, async (req, reply) => {
+    clearArtistImage(db, bus, req.params.name);
     return reply.status(204).send();
   });
 

@@ -42,7 +42,7 @@ export function libraryView(catalog: Catalog, downloadedIds: Set<string>): Libra
     .filter((p) => p.trackIds.length > 0);
 
   const tracks = catalog.tracks.filter((t) => downloadedIds.has(t.id));
-  const artists = buildArtistIndex({ albums, tracks });
+  const artists = buildArtistIndex({ albums, tracks, artistImages: catalog.artistImages });
   const seen = new Set<string>();
   const favorites = tracks
     .filter((t) => t.favoritedAt)
