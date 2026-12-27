@@ -35,11 +35,17 @@ export class ApiRequestError extends Error {
 
 async function request<T>(method: string, path: string, body?: unknown): Promise<T> {
   let res: Response;
+  // Una imagen va tal cual, con su tipo; lo demás, como JSON.
+  const blob = body instanceof Blob ? body : null;
   try {
     res = await fetch(path, {
       method,
-      headers: body === undefined ? undefined : { 'content-type': 'application/json' },
-      body: body === undefined ? undefined : JSON.stringify(body),
+      headers: blob
+        ? { 'content-type': blob.type }
+        : body === undefined
+          ? undefined
+          : { 'content-type': 'application/json' },
+      body: blob ?? (body === undefined ? undefined : JSON.stringify(body)),
     });
   } catch {
     throw new ApiRequestError(0, 'internal', 'No se pudo conectar con el servidor');
@@ -52,6 +58,8 @@ async function request<T>(method: string, path: string, body?: unknown): Promise
   if (res.status === 204) return undefined as T;
   return (await res.json()) as T;
 }
+
+const artistImagePath = (artist: string) => `/api/admin/artist-images/${encodeURIComponent(artist)}`;
 
 export const api = {
   catalog: () => request<Catalog>('GET', '/api/catalog'),
@@ -79,6 +87,11 @@ export const api = {
     request<void>('PUT', '/api/admin/artists/aliases', { alias, artist }),
   removeAlias: (alias: string) =>
     request<void>('DELETE', `/api/admin/artists/aliases/${encodeURIComponent(alias)}`),
+  setArtistImage: (artist: string, coverId: string) =>
+    request<void>('PUT', artistImagePath(artist), { coverId }),
+  uploadArtistImage: (artist: string, image: Blob) =>
+    request<{ coverId: string }>('POST', artistImagePath(artist), image),
+  clearArtistImage: (artist: string) => request<void>('DELETE', artistImagePath(artist)),
   exportEdits: () => request<LibraryEditsFile>('GET', '/api/admin/library-edits'),
   importEdits: (file: LibraryEditsFile) => request<void>('POST', '/api/admin/library-edits', file),
   pairingCode: () => request<PairingCodeResponse>('POST', '/api/admin/pairing-code'),

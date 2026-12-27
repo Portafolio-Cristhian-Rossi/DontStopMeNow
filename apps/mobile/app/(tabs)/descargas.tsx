@@ -4,7 +4,9 @@ import { router } from 'expo-router';
 import { memo, useCallback, useMemo, useState } from 'react';
 import { Alert, FlatList, Pressable, StyleSheet, View } from 'react-native';
 import { Cover } from '../../src/components/Cover.tsx';
+import { RelinkForm } from '../../src/components/RelinkForm.tsx';
 import { ScreenHeader } from '../../src/components/ScreenHeader.tsx';
+import { UpdateNotice } from '../../src/components/UpdateNotice.tsx';
 import { folderLabel } from '../../src/core/fileNames.ts';
 import { FAVORITES_ID, libraryView, selectionSummary, sizeLookup } from '../../src/core/library.ts';
 import { useApp, useSyncProgress } from '../../src/state/AppContext.tsx';
@@ -154,7 +156,7 @@ const EntryRow = memo(function EntryRow({
 
 /** Estado del servidor: conectado, buscándolo, no encontrado o desvinculado. */
 function ServerCard() {
-  const { server, online, sync, startSync, unpair, pendingCount } = useApp();
+  const { server, online, sync, unpair, pendingCount } = useApp();
   const pending =
     pendingCount > 0 ? (
       <Text style={styles.mutedSmall}>
@@ -192,11 +194,13 @@ function ServerCard() {
           <Ionicons name="wifi-outline" size={20} color={colors.warn} />
           <View style={styles.flex}>
             <Text style={styles.strong}>No encuentro {server.name}</Text>
-            <Text style={styles.muted}>Conectate al WiFi de tu casa con la compu prendida.</Text>
+            <Text font="mono" style={styles.mutedSmall} numberOfLines={1}>
+              Última dirección: {host}
+            </Text>
           </View>
         </View>
         {pending}
-        <Button title="Buscar de nuevo" icon="refresh" onPress={() => void startSync()} />
+        <RelinkForm />
       </View>
     );
   }
@@ -409,6 +413,7 @@ export default function Descargas() {
 
   const header = (
     <View style={styles.top}>
+      <UpdateNotice />
       <ServerCard />
       {catalog && (
         <>

@@ -9,7 +9,7 @@ import { createQueryClient } from '../src/api/queryClient.ts';
 type Handler = (body: unknown, url: URL) => unknown;
 
 export interface FakeServer {
-  calls: { method: string; path: string; body: unknown }[];
+  calls: { method: string; path: string; body: unknown; headers: Record<string, string> }[];
 }
 
 /** Instala un fetch falso. Claves "METHOD /path"; lo que no coincide responde 404 JSON. */
@@ -18,8 +18,14 @@ export function fakeServer(routes: Record<string, Handler>): FakeServer {
   vi.stubGlobal('fetch', async (input: string, init: RequestInit = {}) => {
     const url = new URL(input, 'http://localhost');
     const method = init.method ?? 'GET';
-    const body = typeof init.body === 'string' ? JSON.parse(init.body) : undefined;
-    server.calls.push({ method, path: url.pathname, body });
+    // Los cuerpos binarios (una imagen) quedan tal cual, para poder revisarlos.
+    const body = typeof init.body === 'string' ? JSON.parse(init.body) : (init.body ?? undefined);
+    server.calls.push({
+      method,
+      path: url.pathname,
+      body,
+      headers: (init.headers ?? {}) as Record<string, string>,
+    });
     const handler = routes[`${method} ${url.pathname}`];
     if (!handler) {
       return new Response(JSON.stringify({ error: { code: 'not_found', message: 'No encontrado' } }), {

@@ -25,3 +25,48 @@ export function publishService(opts: {
   service.on?.('error', (err) => opts.onError?.(err));
   return { stop: () => service.stop?.() };
 }
+
+/**
+ * Anuncia el servidor y lo vuelve a anunciar cuando cambian sus direcciones (DHCP, otro WiFi). bonjour arma los
+ * registros con las IPs del momento en que se publica: sin esto, después de un cambio seguía anunciando la IP vieja y
+ * el celular no reencontraba la compu. Se arma un bonjour nuevo (socket nuevo, registros nuevos) en cada cambio.
+ */
+export function announceService(opts: {
+  createBonjour: () => BonjourLike & { destroy(): void };
+  serverId: string;
+  serverName: string;
+  port: number;
+  /** Direcciones actuales de la compu en la red (por ejemplo, getLanUrls). */
+  addresses: () => string[];
+  /** Cada cuánto se revisa si cambiaron. */
+  intervalMs?: number;
+  onError?: (err: Error) => void;
+  /** Se avisa cada vez que se vuelve a anunciar por un cambio de red. */
+  onRepublish?: (addresses: string[]) => void;
+}): { stop(): void } {
+  const signature = () => [...opts.addresses()].sort().join(' ');
+  let current = signature();
+  let bonjour = opts.createBonjour();
+  let service = publishService({ ...opts, bonjour });
+
+  const timer = setInterval(() => {
+    const next = signature();
+    if (next === current) return;
+    current = next;
+    service.stop();
+    bonjour.destroy();
+    bonjour = opts.createBonjour();
+    service = publishService({ ...opts, bonjour });
+    opts.onRepublish?.(next ? next.split(' ') : []);
+  }, opts.intervalMs ?? 10_000);
+  // No mantiene vivo el proceso por sí solo.
+  timer.unref?.();
+
+  return {
+    stop() {
+      clearInterval(timer);
+      service.stop();
+      bonjour.destroy();
+    },
+  };
+}

@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import type { Album } from '@dsmn/shared';
+import { artistImageKey, type Album } from '@dsmn/shared';
 import {
   artistDetails,
   artistPageFor,
@@ -35,6 +35,18 @@ describe('libraryView', () => {
     expect(view.artists.map((a) => [a.name, a.albumIds, a.playIds, a.sections.songs])).toEqual([
       ['Zeta', ['al1'], ['t1', 't2'], ['t1', 't2']],
     ]);
+  });
+
+  it('usa la imagen de artista elegida en la compu', () => {
+    const catalog = makeCatalog({
+      tracks: [makeTrack('t1', { artist: 'Zeta' })],
+      albums: [
+        { id: 'al1', title: 'Disco', artist: 'Zeta', year: null, coverId: 'c-disco', trackIds: ['t1'] },
+      ],
+      artistImages: { [artistImageKey('Zeta')]: 'c-foto' },
+    });
+    const [zeta] = libraryView(catalog, new Set(['t1'])).artists;
+    expect(zeta).toMatchObject({ name: 'Zeta', coverId: 'c-foto', customImage: true });
   });
 
   it('ordena artistas con criterio español', () => {
@@ -178,6 +190,8 @@ describe('artistDetails', () => {
         name: 'A',
         albumIds: ['al1'],
         coverId: null,
+        customImage: false,
+        coverChoices: [],
         sections: { ...sections, songs: ['t1'], covers: ['t2'], remixes: ['t3'] },
         playIds: ['t1', 't2'],
       }),
@@ -187,6 +201,8 @@ describe('artistDetails', () => {
         name: 'B',
         albumIds: [],
         coverId: null,
+        customImage: false,
+        coverChoices: [],
         sections: { ...sections, appearsIn: ['t3'] },
         playIds: ['t3'],
       }),

@@ -1,6 +1,7 @@
 import type { DatabaseSync } from 'node:sqlite';
 import type { Album, Catalog, Playlist, Track } from '@dsmn/shared';
 import { getRevision } from '../db/meta.ts';
+import { loadArtistImages } from './artistImages.ts';
 import { effectiveMeta, loadOverlay, type Overlay } from './overlay.ts';
 import { isUnderRelDir } from './paths.ts';
 
@@ -165,6 +166,7 @@ export function buildCatalog(db: DatabaseSync, serverId: string): Catalog {
   const albumSplits: Record<string, string[]> = {};
   for (const s of splits) (albumSplits[s.old_id] ??= []).push(s.new_id);
   const albumMoves = moves.length ? Object.fromEntries(moves.map((m) => [m.old_id, m.new_id])) : undefined;
+  const artistImages = loadArtistImages(db);
 
   return {
     serverId,
@@ -174,5 +176,6 @@ export function buildCatalog(db: DatabaseSync, serverId: string): Catalog {
     playlists,
     ...(albumMoves ? { albumMoves } : {}),
     ...(splits.length ? { albumSplits } : {}),
+    ...(Object.keys(artistImages).length ? { artistImages } : {}),
   };
 }

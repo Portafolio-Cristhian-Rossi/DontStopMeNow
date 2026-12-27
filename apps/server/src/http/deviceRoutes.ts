@@ -8,6 +8,7 @@ import {
   RenamePlaylistRequestSchema,
   type AudioFormat,
   type PairResponse,
+  type ServerHello,
 } from '@dsmn/shared';
 import type { FastifyInstance } from 'fastify';
 import { getRevision } from '../db/meta.ts';
@@ -56,6 +57,12 @@ export function deviceRoutes(app: FastifyInstance, deps: AppDeps): void {
     if (!result) throw new HttpError(401, 'unauthorized', 'Código inválido o vencido');
     return { token: result.token, serverId: deps.serverId, serverName: deps.serverName };
   });
+
+  app.get('/api/hello', { config: { access: 'public' } }, async (): Promise<ServerHello> => ({
+    app: 'dontstopmenow',
+    serverId: deps.serverId,
+    serverName: deps.serverName,
+  }));
 
   app.get('/api/catalog', { config: { access: 'device' } }, async (req, reply) => {
     const etag = `"${getRevision(db)}"`;

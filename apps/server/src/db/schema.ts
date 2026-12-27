@@ -186,4 +186,11 @@ export const MIGRATIONS: string[] = [
     PRIMARY KEY (old_id, new_id)
   );
   `,
+  `
+  CREATE TABLE artist_images (
+    artist_key TEXT PRIMARY KEY,
+    cover_id TEXT NOT NULL,
+    updated_at INTEGER NOT NULL
+  );
+  `,
 ];

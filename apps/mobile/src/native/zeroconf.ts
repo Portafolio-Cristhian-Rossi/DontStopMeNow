@@ -1,8 +1,9 @@
 import { MDNS_SERVICE_TYPE } from '@dsmn/shared';
 import Zeroconf, { type Service } from 'react-native-zeroconf';
+import { serviceUrls } from '../core/discovery.ts';
 import type { Discovery } from '../core/types.ts';
 
-type Found = { serverId: string; name: string; url: string };
+type Found = { serverId: string; name: string; urls: string[] };
 
 /**
  * Escucha anuncios mDNS (_dontstopmenow._tcp) hasta `timeoutMs` o hasta que `onFound` devuelva true.
@@ -22,10 +23,11 @@ function browse(timeoutMs: number, onFound: (found: Found) => boolean): Promise<
     };
     const timer = setTimeout(finish, timeoutMs);
     zeroconf.addListener('resolved', (service: Service) => {
-      const ip = service.ipv4[0] ?? service.addresses.find((a) => !a.includes(':'));
+      // Todas las IPv4: la primera puede ser la de un adaptador virtual de la compu, que no responde.
+      const urls = serviceUrls(service);
       const serverId = service.txt?.id;
-      if (!ip || !serverId) return;
-      if (onFound({ serverId, name: service.name, url: `http://${ip}:${service.port}` })) finish();
+      if (urls.length === 0 || !serverId) return;
+      if (onFound({ serverId, name: service.name, urls })) finish();
     });
     zeroconf.scan({ type: MDNS_SERVICE_TYPE, protocol: 'tcp', domain: 'local.' });
   });
@@ -34,13 +36,13 @@ function browse(timeoutMs: number, onFound: (found: Found) => boolean): Promise<
 export function createDiscovery(): Discovery {
   return {
     async find(serverId, timeoutMs) {
-      let url: string | null = null;
+      let urls: string[] = [];
       await browse(timeoutMs, (found) => {
         if (found.serverId !== serverId) return false;
-        url = found.url;
+        urls = found.urls;
         return true;
       });
-      return url;
+      return urls;
     },
     async list(timeoutMs) {
       const servers = new Map<string, Found>();

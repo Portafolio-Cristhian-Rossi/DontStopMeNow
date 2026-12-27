@@ -11,7 +11,7 @@ import {
   type ReactNode,
 } from 'react';
 import { AppState } from 'react-native';
-import { resolveServerUrl } from '../core/discovery.ts';
+import { checkServerAt, resolveServerUrl, type ServerCheck } from '../core/discovery.ts';
 import { ServerUnreachableError, UnauthorizedError, createServerClient } from '../core/http.ts';
 import { applyPending, flushPending, newPlaylistId, type PendingChange } from '../core/pending.ts';
 import { relocateDownloads, type RelocateReport } from '../core/relocate.ts';
@@ -44,6 +44,8 @@ const MUSIC_FOLDER = 'musicFolder';
 const PENDING_SERVER = 'pendingServerId';
 /** Para mandar un cambio enseguida no se espera mucho: si no responde, va en la próxima sincronización. */
 const QUICK_TIMEOUT_MS = 5000;
+/** Al volver a la app sin conexión, se busca la compu de nuevo, pero no más seguido que esto. */
+const FOREGROUND_RETRY_MS = 30_000;
 
 export interface SyncState {
   running: boolean;
@@ -95,6 +97,11 @@ export interface AppValue {
   /** URL de una canción en la compu para escucharla sin bajarla (vista previa); null sin conexión. */
   remoteTrack(trackId: string): RemoteSource | null;
   pair(server: PairedServer): Promise<void>;
+  /**
+   * La compu cambió de dirección y no se encontró sola: comprueba que en `address` esté la misma compu y, si está,
+   * sigue con el mismo vínculo (sin volver a escanear el QR) y sincroniza.
+   */
+  relink(address: string): Promise<ServerCheck>;
   unpair(): Promise<void>;
   toggle(sel: Selection): void;
   startSync(): Promise<void>;
@@ -301,13 +308,24 @@ export function AppProvider({ children }: { children: ReactNode }) {
     await running.current;
   }, []);
 
-  // Si la app pasa a segundo plano, las descargas se pausan (y se retoman la próxima vez).
+  // Si la app pasa a segundo plano, las descargas se pausan (y se retoman la próxima vez). Si vuelve sin haber
+  // encontrado la compu (por ejemplo, cambió de IP o de WiFi mientras tanto), la busca de nuevo sola.
+  const onlineRef = useRef(online);
+  const lastRetry = useRef(0);
+  useEffect(() => {
+    onlineRef.current = online;
+  }, [online]);
   useEffect(() => {
     const sub = AppState.addEventListener('change', (state) => {
       if (state === 'background') controller.current?.abort();
+      // Como mucho cada 30 s: cambiar de app varias veces lejos de casa no tiene que barrer la red cada vez.
+      if (state !== 'active' || onlineRef.current !== false || !store.getServer()) return;
+      if (Date.now() - lastRetry.current < FOREGROUND_RETRY_MS) return;
+      lastRetry.current = Date.now();
+      void startSync();
     });
     return () => sub.remove();
-  }, []);
+  }, [store, startSync]);
 
   // Mientras sincroniza o mueve la música, la pantalla no se apaga (apagarla manda la app a segundo plano).
   const busy = sync.running || relocation.running;
@@ -371,6 +389,17 @@ export function AppProvider({ children }: { children: ReactNode }) {
         store.setServer(server);
         reload();
         void startSync();
+      },
+      async relink(address) {
+        const server = store.getServer();
+        if (!server) return { kind: 'unreachable' };
+        const check = await checkServerAt(address, server, appFetch);
+        if (check.kind !== 'ok') return check;
+        await stopAndWait();
+        store.updateServerUrl(check.url);
+        reload();
+        void startSync();
+        return check;
       },
       async unpair() {
         await stopAndWait();

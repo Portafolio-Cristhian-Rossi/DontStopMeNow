@@ -11,3 +11,4 @@ export * from './search.ts';
 export * from './queue.ts';
 export * from './covers.ts';
 export * from './plays.ts';
+export * from './version.ts';

@@ -1,4 +1,4 @@
-import type { Catalog } from '@dsmn/shared';
+import { artistImageKey, type Catalog } from '@dsmn/shared';
 import { describe, expect, it, vi } from 'vitest';
 import { ServerUnreachableError, UnauthorizedError, type ServerClient } from '../src/core/http.ts';
 import { LocalStore } from '../src/core/store.ts';
@@ -188,6 +188,26 @@ describe('runSync', () => {
     expect(last.phase).toBe('done');
     expect(last.bytesDone).toBe(last.bytesTotal);
     expect(last.bytesTotal).toBe(301_000);
+  });
+
+  it('baja la imagen elegida de los artistas que tienen algo descargado (y no la de los demás)', async () => {
+    const s = setup();
+    s.catalog.artistImages = { [artistImageKey('A')]: 'img-a', [artistImageKey('Nadie')]: 'img-nadie' };
+    const download = s.downloader.download.bind(s.downloader);
+    s.downloader.download = async (req) => {
+      if (req.url.includes('/api/covers/')) {
+        s.files.files.set(req.dest, new Uint8Array([1]));
+        return { status: 'done' };
+      }
+      return download(req);
+    };
+    s.store.setSelected({ kind: 'album', id: 'al1' }, true);
+    await s.run();
+    expect(s.files.exists('/covers/img-a')).toBe(true);
+    expect(s.files.exists('/covers/img-nadie')).toBe(false);
+    // En la próxima sincronización no se borra como si sobrara.
+    await s.run();
+    expect(s.files.exists('/covers/img-a')).toBe(true);
   });
 
   it('baja las portadas de lo descargado y borra las que sobran', async () => {

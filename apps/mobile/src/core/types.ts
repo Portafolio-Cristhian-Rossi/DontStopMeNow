@@ -13,11 +13,12 @@ export interface PairedServer {
   token: string;
 }
 
-/** Búsqueda del servidor en la red local por mDNS. Devuelve `http://<ipv4>:<puerto>` o null. */
+/** Búsqueda del servidor en la red local por mDNS. */
 export interface Discovery {
-  find(serverId: string, timeoutMs: number): Promise<string | null>;
-  /** Servidores DontStopMeNow que se anuncian en la red durante `timeoutMs`. */
-  list(timeoutMs: number): Promise<{ serverId: string; name: string; url: string }[]>;
+  /** URLs `http://<ipv4>:<puerto>` por las que se anuncia ese servidor (vacía si no apareció). */
+  find(serverId: string, timeoutMs: number): Promise<string[]>;
+  /** Servidores DontStopMeNow que se anuncian en la red durante `timeoutMs`, con todas sus URLs IPv4. */
+  list(timeoutMs: number): Promise<{ serverId: string; name: string; urls: string[] }[]>;
 }
 
 export type SqlValue = string | number | null;

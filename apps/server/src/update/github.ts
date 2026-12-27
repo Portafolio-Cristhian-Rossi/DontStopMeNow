@@ -2,6 +2,10 @@ import { createHash } from 'node:crypto';
 import { createWriteStream } from 'node:fs';
 import { Readable } from 'node:stream';
 import { pipeline } from 'node:stream/promises';
+import { compareVersions, parseVersion } from '@dsmn/shared';
+
+// Viven en shared (las usa también el celular); se reexportan para quien las importaba de acá.
+export { compareVersions, parseVersion };
 
 /** Repo del que salen las versiones; DSMN_UPDATE_API lo reemplaza para probar con un servidor falso. */
 export const REPO = 'Portafolio-Cristhian-Rossi/DontStopMeNow';
@@ -72,28 +76,6 @@ export async function fetchLatestRelease(opts: {
       }))
       .filter((a) => a.name && a.url),
   };
-}
-
-/** `1.2.3` o `1.2.3-algo`; lo que no tenga esa forma es null. */
-export function parseVersion(v: string): { nums: [number, number, number]; pre: string } | null {
-  const m = /^(\d+)\.(\d+)\.(\d+)(?:-(.+))?$/.exec(v.replace(/^v/, ''));
-  if (!m) return null;
-  return { nums: [Number(m[1]), Number(m[2]), Number(m[3])], pre: m[4] ?? '' };
-}
-
-/** Negativo si a < b, positivo si a > b. Una pre-versión (`1.0.0-beta`) es menor que la final. */
-export function compareVersions(a: string, b: string): number {
-  const pa = parseVersion(a);
-  const pb = parseVersion(b);
-  if (!pa || !pb) return 0;
-  for (let i = 0; i < 3; i++) {
-    const diff = pa.nums[i]! - pb.nums[i]!;
-    if (diff !== 0) return diff;
-  }
-  if (pa.pre === pb.pre) return 0;
-  if (!pa.pre) return 1;
-  if (!pb.pre) return -1;
-  return pa.pre < pb.pre ? -1 : 1;
 }
 
 /** Líneas `hash  nombre` (o `hash *nombre`) de sha256sum. */

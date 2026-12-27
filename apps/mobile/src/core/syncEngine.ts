@@ -1,5 +1,6 @@
 import { FINGERPRINT_WINDOW, computeSyncPlan, fingerprintFromWindows, type Track } from '@dsmn/shared';
 import { ServerUnreachableError, UnauthorizedError, type ServerClient } from './http.ts';
+import { libraryView } from './library.ts';
 import { flushPending } from './pending.ts';
 import { planCleanup, type CleanupEntry } from './cleanup.ts';
 import type { LocalStore } from './store.ts';
@@ -303,14 +304,19 @@ export async function runSync(deps: SyncDeps): Promise<SyncReport> {
   }
 
   /**
-   * Portadas de lo descargado: baja las que faltan y borra las que ya no usa ninguna canción.
-   * Una portada que no baja no es una falla de la sincronización.
+   * Portadas de lo descargado (y las imágenes elegidas de sus artistas): baja las que faltan y borra las que ya no
+   * usa nada. Una portada que no baja no es una falla de la sincronización.
    */
   async function syncCovers() {
     const downloaded = new Set(store.getDownloads().map((d) => d.trackId));
     const needed = new Set(
       catalog!.tracks.filter((t) => downloaded.has(t.id) && t.coverId).map((t) => t.coverId as string),
     );
+    if (catalog!.artistImages) {
+      for (const artist of libraryView(catalog!, downloaded).artists) {
+        if (artist.customImage && artist.coverId) needed.add(artist.coverId);
+      }
+    }
     for (const id of needed) {
       const dest = coverPath(files, id);
       if (files.exists(dest) || signal.aborted) continue;
