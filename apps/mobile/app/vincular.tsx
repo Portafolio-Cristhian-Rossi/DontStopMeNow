@@ -3,7 +3,7 @@ import { CameraView, useCameraPermissions } from 'expo-camera';
 import * as Device from 'expo-device';
 import { router } from 'expo-router';
 import { useCallback, useEffect, useRef, useState, type ComponentProps } from 'react';
-import { Linking, Pressable, ScrollView, StyleSheet, View } from 'react-native';
+import { Linking, Pressable, StyleSheet, View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { ScanFrame } from '../src/components/ScanFrame.tsx';
 import {
@@ -17,6 +17,7 @@ import {
 import type { FetchLike, PairedServer } from '../src/core/types.ts';
 import { useApp } from '../src/state/AppContext.tsx';
 import { Button } from '../src/ui/Button.tsx';
+import { KeyboardAwareScrollView } from '../src/ui/KeyboardAwareScrollView.tsx';
 import { Text } from '../src/ui/Text.tsx';
 import { TextInput } from '../src/ui/TextInput.tsx';
 import { colors, radius, TOUCH } from '../src/ui/theme.ts';
@@ -159,13 +160,12 @@ export default function Vincular() {
   const blocked = permission && !permission.granted && !permission.canAskAgain;
 
   return (
-    <ScrollView
+    <KeyboardAwareScrollView
       style={styles.screen}
       contentContainerStyle={[
         styles.container,
         { paddingTop: insets.top + 20, paddingBottom: insets.bottom + 32 },
       ]}
-      keyboardShouldPersistTaps="handled"
     >
       <View style={styles.header}>
         <View style={styles.brand}>
@@ -342,7 +342,7 @@ export default function Vincular() {
           style={styles.submit}
         />
       </View>
-    </ScrollView>
+    </KeyboardAwareScrollView>
   );
 }
 
