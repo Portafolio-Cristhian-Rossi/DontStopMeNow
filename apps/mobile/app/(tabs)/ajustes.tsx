@@ -1,6 +1,6 @@
 import { formatBytes } from '@dsmn/shared';
 import { router } from 'expo-router';
-import { Alert, Pressable, StyleSheet, Switch, View } from 'react-native';
+import { Alert, Linking, Pressable, StyleSheet, Switch, View } from 'react-native';
 import { RelinkForm } from '../../src/components/RelinkForm.tsx';
 import { CLEANUP_DAYS } from '../../src/core/cleanup.ts';
 import { Text } from '../../src/ui/Text.tsx';
@@ -8,6 +8,7 @@ import { Button } from '../../src/ui/Button.tsx';
 import { KeyboardAwareScrollView } from '../../src/ui/KeyboardAwareScrollView.tsx';
 import { colors, radius, TOUCH } from '../../src/ui/theme.ts';
 import { useApp } from '../../src/state/AppContext.tsx';
+import { INSTALLED_VERSION, LATEST_APK_URL, useAppUpdate } from '../../src/state/useAppUpdate.ts';
 import { plural } from '../../src/core/text.ts';
 
 export default function Ajustes() {
@@ -25,6 +26,8 @@ export default function Ajustes() {
     sync,
   } = useApp();
   const used = downloads.reduce((sum, d) => sum + d.size, 0);
+  const update = useAppUpdate();
+  const newer = update.status === 'done' && update.update.newer;
 
   function confirmUnpair() {
     Alert.alert('Desvincular', 'Lo que ya bajaste queda en el celular.', [
@@ -66,6 +69,29 @@ export default function Ajustes() {
       </Text>
       {online === false && !sync.running && <RelinkForm />}
       <Button title="Desvincular" onPress={confirmUnpair} />
+
+      <Text style={styles.section}>App</Text>
+      <Text>Versión {INSTALLED_VERSION}</Text>
+      <Text style={newer ? styles.accent : styles.muted}>
+        {update.status === 'checking'
+          ? 'Buscando si hay una versión nueva…'
+          : update.status === 'unknown'
+            ? 'No se pudo ver si hay una versión nueva (¿hay internet?)'
+            : newer
+              ? `Hay una versión nueva: ${update.update.latest}`
+              : 'Estás al día'}
+      </Text>
+      <Button
+        title="Descargar la última versión"
+        icon="download-outline"
+        variant={newer ? 'primary' : 'secondary'}
+        onPress={() =>
+          void Linking.openURL(update.status === 'done' ? update.update.downloadUrl : LATEST_APK_URL)
+        }
+      />
+      <Text style={styles.muted}>
+        Se baja el APK: abrilo para instalarlo encima. La música y el vínculo con la compu no se pierden.
+      </Text>
 
       <Text style={styles.section}>Almacenamiento</Text>
       <Text>
@@ -153,6 +179,7 @@ const styles = StyleSheet.create({
   section: { fontSize: 17, fontWeight: '600', marginTop: 16 },
   subsection: { fontSize: 15, fontWeight: '600', marginTop: 8 },
   muted: { color: colors.muted },
+  accent: { color: colors.accent, fontWeight: '600' },
   chips: { flexDirection: 'row', flexWrap: 'wrap', gap: 8 },
   chip: {
     minHeight: TOUCH,

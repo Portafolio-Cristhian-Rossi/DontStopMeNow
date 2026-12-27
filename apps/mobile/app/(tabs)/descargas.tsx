@@ -6,6 +6,7 @@ import { Alert, FlatList, Pressable, StyleSheet, View } from 'react-native';
 import { Cover } from '../../src/components/Cover.tsx';
 import { RelinkForm } from '../../src/components/RelinkForm.tsx';
 import { ScreenHeader } from '../../src/components/ScreenHeader.tsx';
+import { UpdateNotice } from '../../src/components/UpdateNotice.tsx';
 import { folderLabel } from '../../src/core/fileNames.ts';
 import { FAVORITES_ID, libraryView, selectionSummary, sizeLookup } from '../../src/core/library.ts';
 import { useApp, useSyncProgress } from '../../src/state/AppContext.tsx';
@@ -412,6 +413,7 @@ export default function Descargas() {
 
   const header = (
     <View style={styles.top}>
+      <UpdateNotice />
       <ServerCard />
       {catalog && (
         <>
