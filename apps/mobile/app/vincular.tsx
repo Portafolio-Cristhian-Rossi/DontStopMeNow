@@ -6,6 +6,7 @@ import { useCallback, useEffect, useRef, useState, type ComponentProps } from 'r
 import { Linking, Pressable, StyleSheet, View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { ScanFrame } from '../src/components/ScanFrame.tsx';
+import { reachableServers } from '../src/core/discovery.ts';
 import {
   FOREIGN_QR,
   describePairingError,
@@ -83,10 +84,14 @@ export default function Vincular() {
 
   const listServers = useCallback(
     () =>
-      discovery.list(4000).then((servers) => {
-        setFound(servers);
-        setSearching(false);
-      }),
+      discovery
+        .list(4000)
+        // Se muestra la IP de cada compu que de verdad responde, así «Usar» no completa una muerta.
+        .then((servers) => reachableServers(servers, appFetch))
+        .then((servers) => {
+          setFound(servers);
+          setSearching(false);
+        }),
     [discovery],
   );
 

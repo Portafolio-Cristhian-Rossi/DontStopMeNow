@@ -145,6 +145,24 @@ export async function resolveServerUrl(
   return url;
 }
 
+/**
+ * Para la lista «En tu WiFi» de Vincular: de cada compu, la URL que responde (la primera del anuncio puede ser la de un
+ * adaptador virtual, y «Usar» completaba una dirección muerta). Si ninguna responde, queda la primera.
+ */
+export function reachableServers(
+  servers: { serverId: string; name: string; urls: string[] }[],
+  fetch: FetchLike,
+  timeoutMs = 3000,
+): Promise<{ serverId: string; name: string; url: string }[]> {
+  return Promise.all(
+    servers.map(async ({ serverId, name, urls }) => ({
+      serverId,
+      name,
+      url: (await pickReachableUrl(urls, fetch, timeoutMs)) ?? urls[0]!,
+    })),
+  );
+}
+
 /** Qué hay en una dirección escrita a mano para el servidor ya vinculado. */
 export type ServerCheck =
   | { kind: 'ok'; url: string }

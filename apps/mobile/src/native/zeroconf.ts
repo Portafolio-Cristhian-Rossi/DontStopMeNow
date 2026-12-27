@@ -45,9 +45,9 @@ export function createDiscovery(): Discovery {
       return urls;
     },
     async list(timeoutMs) {
-      const servers = new Map<string, { serverId: string; name: string; url: string }>();
+      const servers = new Map<string, Found>();
       await browse(timeoutMs, (found) => {
-        servers.set(found.serverId, { serverId: found.serverId, name: found.name, url: found.urls[0]! });
+        servers.set(found.serverId, found);
         return false;
       });
       return [...servers.values()];

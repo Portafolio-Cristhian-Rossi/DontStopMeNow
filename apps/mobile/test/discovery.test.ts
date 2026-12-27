@@ -2,6 +2,7 @@ import { describe, expect, it, vi } from 'vitest';
 import {
   checkServerAt,
   describeRelinkProblem,
+  reachableServers,
   resolveServerUrl,
   serviceUrls,
   sweepSubnet,
@@ -143,5 +144,27 @@ describe('describeRelinkProblem', () => {
     expect(describeRelinkProblem({ kind: 'invalid' }, 'PC', 'mi compu')).toBe(
       'Esa dirección no parece válida. Probá con algo como 192.168.1.8:4747.',
     );
+  });
+});
+
+describe('reachableServers', () => {
+  it('para cada compu de la lista usa la IP que responde, no la primera del anuncio', async () => {
+    const fetch = fakeFetch({
+      'GET http://172.20.0.1:4747/api/catalog': 'hang',
+      'GET http://192.168.1.77:4747/api/catalog': { status: 401 },
+    });
+    const listed = [
+      { serverId: 'srv', name: 'PC', urls: ['http://172.20.0.1:4747', 'http://192.168.1.77:4747'] },
+    ];
+    expect(await reachableServers(listed, fetch, 500)).toEqual([
+      { serverId: 'srv', name: 'PC', url: 'http://192.168.1.77:4747' },
+    ]);
+  });
+
+  it('si ninguna responde, igual la muestra con la primera (el error se ve al vincular)', async () => {
+    const listed = [{ serverId: 'srv', name: 'PC', urls: ['http://192.168.1.10:4747'] }];
+    expect(await reachableServers(listed, fakeFetch({}), 500)).toEqual([
+      { serverId: 'srv', name: 'PC', url: 'http://192.168.1.10:4747' },
+    ]);
   });
 });
